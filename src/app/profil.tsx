@@ -1,168 +1,267 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { Field } from '@/components/auth/fields';
 import { Master } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
-import { ROLE_LABEL } from '@/lib/dashboard';
-import { initialsOf } from '@/lib/format';
-import { useTriage } from '@/store';
+import type { IconName } from '@/lib/navigation';
 import { colors, radius, shadow, space } from '@/theme';
 
-/* ---------- Helpers téléphone (Cameroun : +237, 9 chiffres, 6xx ou 2xx) ---------- */
+/* ------------------------------------------------------------------ */
+/*  Données d'exemple (à brancher plus tard)                           */
+/* ------------------------------------------------------------------ */
 
-function localDigits(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  return digits.startsWith('237') && digits.length > 9 ? digits.slice(3) : digits;
-}
+const WIDE_MIN = 1024;
 
-function normalizePhone(raw: string): string | null {
-  const local = localDigits(raw);
-  return /^[62]\d{8}$/.test(local) ? `+237${local}` : null;
-}
+const PROFILE = {
+  initials: 'MN',
+  name: 'Marie Ngono',
+  phone: '6 77 12 34 56',
+  city: 'Yaoundé',
+};
 
-type Errors = { name?: string; phone?: string; city?: string };
+const STATS = [
+  { value: '4', label: 'Demandes' },
+  { value: '7', label: 'Évaluations' },
+  { value: '82', label: 'Indice santé' },
+];
+
+const ACCOUNT_ROWS = [
+  { label: 'Type de compte', value: 'Patient' },
+  { label: 'Statut', value: 'Compte actif' },
+  { label: 'Langue', value: 'Français' },
+];
+
+const ACTIVITY: { icon: IconName; label: string; hint: string; href: Href }[] = [
+  { icon: 'grid', label: 'Tableau de bord', hint: 'Vue d’ensemble', href: '/dashboard' },
+  { icon: 'sparkles', label: 'Auto-évaluation IA', hint: 'Mes courbes d’évolution', href: '/dashboard/auto-evaluation' },
+  { icon: 'document-text', label: 'Mes demandes', hint: 'Suivre mes consultations', href: '/historique' },
+  { icon: 'refresh', label: 'Refaire une évaluation', hint: 'Un nouveau point', href: '/triage' },
+];
+
+/* ------------------------------------------------------------------ */
+/*  Écran                                                              */
+/* ------------------------------------------------------------------ */
 
 export default function ProfilScreen() {
   const router = useRouter();
-  const { profile, signOut, updateProfile } = useTriage();
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE_MIN;
 
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [city, setCity] = useState('');
-  const [errors, setErrors] = useState<Errors>({});
-  const [saved, setSaved] = useState(false);
+  /* ---------- Blocs ---------- */
 
-  // Préremplit les champs avec le profil enregistré (vide s'il n'y en a pas).
-  useEffect(() => {
-    setName(profile?.name ?? '');
-    setPhone(localDigits(profile?.phone ?? ''));
-    setCity(profile?.city ?? '');
-  }, [profile]);
+  const identity = (
+    <View style={styles.identity}>
+      <View style={styles.avatar}>
+        <Text style={styles.avatarText}>{PROFILE.initials}</Text>
+      </View>
+      <Text style={styles.name}>{PROFILE.name}</Text>
 
-  const roleLabel = ROLE_LABEL[profile?.role ?? 'patient'] ?? 'Patient';
+      <View style={styles.badges}>
+        <Badge label="Patient" tone="primary" />
+        <Badge label="Compte actif" tone="calm" />
+      </View>
 
-  function save() {
-    const next: Errors = {};
-    const cleanName = name.trim().replace(/\s+/g, ' ');
-    const cleanCity = city.trim();
-    const cleanPhone = normalizePhone(phone);
+      <View style={styles.contact}>
+        <View style={styles.contactItem}>
+          <Ionicons name="call-outline" size={15} color={colors.muted} />
+          <Text style={styles.contactText}>+237 {PROFILE.phone}</Text>
+        </View>
+        <View style={styles.contactItem}>
+          <Ionicons name="location-outline" size={15} color={colors.muted} />
+          <Text style={styles.contactText}>{PROFILE.city}</Text>
+        </View>
+      </View>
 
-    if (cleanName.length < 2) next.name = 'Entre ton nom (2 caractères minimum).';
-    if (!cleanPhone) next.phone = 'Numéro invalide. Exemple : 6 77 12 34 56.';
-    if (cleanCity.length < 2) next.city = 'Entre ta ville.';
+      <View style={styles.stats}>
+        {STATS.map((stat) => (
+          <View key={stat.label} style={styles.stat}>
+            <Text style={styles.statValue}>{stat.value}</Text>
+            <Text style={styles.statLabel}>{stat.label}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
 
-    setErrors(next);
-    if (Object.keys(next).length > 0 || !cleanPhone) return;
+  const form = (
+    <Section title="Informations personnelles" first={wide}>
+      <View style={styles.formCard}>
+        <View style={styles.fieldRow}>
+          <View style={styles.col}>
+            <Field label="Nom complet" icon="person-outline" defaultValue={PROFILE.name} autoCapitalize="words" />
+          </View>
+          <View style={styles.col}>
+            <Field label="Téléphone" prefix="+237" defaultValue={PROFILE.phone} keyboardType="phone-pad" />
+          </View>
+        </View>
+        <Field label="Ville" icon="location-outline" defaultValue={PROFILE.city} autoCapitalize="words" />
+        <View style={styles.formAction}>
+          <Button label="Enregistrer" onPress={() => {}} />
+        </View>
+      </View>
+    </Section>
+  );
 
-    updateProfile({ name: cleanName, phone: cleanPhone, city: cleanCity });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
-  }
+  const activity = (
+    <Section title="Mon activité">
+      <View style={styles.tiles}>
+        {ACTIVITY.map((item) => (
+          <Pressable
+            key={item.label}
+            accessibilityRole="link"
+            onPress={() => router.push(item.href)}
+            style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+          >
+            <View style={styles.tileTop}>
+              <View style={styles.tileIcon}>
+                <Ionicons name={item.icon} size={20} color={colors.primary} />
+              </View>
+              <Ionicons name="arrow-forward" size={16} color={colors.muted} />
+            </View>
+            <Text style={styles.tileLabel}>{item.label}</Text>
+            <Text style={styles.tileHint}>{item.hint}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </Section>
+  );
+
+  const account = (
+    <Section title="Mon compte" first={wide}>
+      <View style={styles.listCard}>
+        {ACCOUNT_ROWS.map((row, i) => (
+          <View key={row.label} style={[styles.infoRow, i > 0 && styles.rowBorder]}>
+            <Text style={styles.infoLabel}>{row.label}</Text>
+            <Text style={styles.infoValue}>{row.value}</Text>
+          </View>
+        ))}
+      </View>
+    </Section>
+  );
+
+  const prefs = (
+    <View style={[styles.prefRow, styles.sectionGap]}>
+      <View style={styles.prefCol}>
+        <Text style={styles.sectionTitle}>Préférences</Text>
+        <View style={styles.prefCard}>
+          <View style={styles.prefHead}>
+            <View style={styles.prefIcon}>
+              <Ionicons name="globe-outline" size={18} color={colors.primary} />
+            </View>
+            <View style={styles.prefText}>
+              <Text style={styles.prefTitle}>Langue</Text>
+              <Text style={styles.prefSub}>Enregistrée sur cet appareil.</Text>
+            </View>
+          </View>
+          <View style={styles.segment}>
+            <View style={[styles.segItem, styles.segItemOn]}>
+              <Text style={[styles.segText, styles.segTextOn]}>Français</Text>
+            </View>
+            <View style={styles.segItem}>
+              <Text style={styles.segText}>English</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.prefCol}>
+        <Text style={styles.sectionTitle}>Données et confidentialité</Text>
+        <View style={styles.prefCard}>
+          <View style={styles.privacyRow}>
+            <Ionicons name="shield-checkmark" size={18} color={colors.primary} />
+            <Text style={styles.privacyText}>
+              Tout reste sur cet appareil. Le chiffrement côté serveur sera activé avec la connexion au serveur.
+            </Text>
+          </View>
+          <Pressable accessibilityRole="button" onPress={() => {}} style={styles.dangerRow}>
+            <Ionicons name="trash-outline" size={17} color={colors.danger} />
+            <Text style={styles.dangerText}>Effacer mon historique</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+
+  const signOut = (
+    <View style={styles.signOut}>
+      <Button label="Se déconnecter" variant="ghost" onPress={() => router.replace('/')} />
+    </View>
+  );
+
+  /* ---------- Disposition ---------- */
 
   return (
-    <Master title="Profil" footer={<Button label="Enregistrer" onPress={save} />}>
-      {/* ---------- En-tête ---------- */}
-      <View style={styles.header}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initialsOf(name)}</Text>
-        </View>
-        <Text style={styles.name}>{name.trim() || 'Mon profil'}</Text>
-        <View style={styles.badges}>
-          <Badge label={roleLabel} tone="neutral" />
-        </View>
-      </View>
-
-      {saved ? (
-        <View style={styles.toast}>
-          <Ionicons name="checkmark-circle" size={18} color={colors.calm} />
-          <Text style={styles.toastText}>Profil enregistré.</Text>
-        </View>
-      ) : null}
-
-      {/* ---------- Informations personnelles ---------- */}
-      <Text style={styles.section}>Informations personnelles</Text>
-      <View style={styles.form}>
-        <Field label="Nom complet" error={errors.name}>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="Ex. Marie Ngono"
-            placeholderTextColor={colors.muted}
-            autoCapitalize="words"
-            autoComplete="name"
-            style={[styles.input, errors.name && styles.inputError]}
-          />
-        </Field>
-
-        <Field label="Téléphone" error={errors.phone}>
-          <View style={[styles.phoneRow, errors.phone && styles.inputError]}>
-            <Text style={styles.prefix}>+237</Text>
-            <TextInput
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="6 77 12 34 56"
-              placeholderTextColor={colors.muted}
-              keyboardType="phone-pad"
-              autoComplete="tel"
-              maxLength={14}
-              style={styles.phoneInput}
-            />
+    <Master title="Profil">
+      {wide ? (
+        <View style={styles.cols}>
+          <View style={styles.side}>
+            {identity}
+            {account}
+            {signOut}
           </View>
-        </Field>
-
-        <Field label="Ville" error={errors.city}>
-          <TextInput
-            value={city}
-            onChangeText={setCity}
-            placeholder="Ex. Yaoundé"
-            placeholderTextColor={colors.muted}
-            autoCapitalize="words"
-            style={[styles.input, errors.city && styles.inputError]}
-          />
-        </Field>
-      </View>
-
-      {/* ---------- Déconnexion ---------- */}
-      <View style={styles.signOut}>
-        <Button
-          label="Se déconnecter"
-          variant="ghost"
-          onPress={() => {
-            signOut();
-            router.replace('/');
-          }}
-        />
-      </View>
+          <View style={styles.main}>
+            {form}
+            {activity}
+            {prefs}
+          </View>
+        </View>
+      ) : (
+        <View style={styles.single}>
+          {identity}
+          {form}
+          {activity}
+          {account}
+          {prefs}
+          {signOut}
+        </View>
+      )}
     </Master>
   );
 }
 
-/* ---------- Sous-composant ---------- */
-
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: ReactNode;
-}) {
+function Section({ title, first, children }: { title: string; first?: boolean; children: ReactNode }) {
   return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+    <View style={first ? undefined : styles.sectionGap}>
+      <Text style={styles.sectionTitle}>{title}</Text>
       {children}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
 }
 
-/* ---------- Styles ---------- */
+/* ------------------------------------------------------------------ */
+/*  Styles                                                             */
+/* ------------------------------------------------------------------ */
+
+const card = {
+  borderRadius: radius.lg,
+  backgroundColor: colors.surface,
+  borderWidth: StyleSheet.hairlineWidth,
+  borderColor: colors.line,
+} as const;
 
 const styles = StyleSheet.create({
-  header: {
+  pressed: { opacity: 0.9 },
+
+  // Disposition
+  single: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingBottom: space.lg },
+  cols: {
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.xl,
+    paddingBottom: space.lg,
+  },
+  side: { width: 320 },
+  main: { flex: 1 },
+  sectionGap: { marginTop: space.xl },
+
+  // Identité
+  identity: {
     alignItems: 'center',
     marginTop: space.md,
     padding: space.xl,
@@ -183,66 +282,80 @@ const styles = StyleSheet.create({
     borderColor: colors.primarySoft,
   },
   avatarText: { fontFamily: 'Comfortaa_700Bold', fontSize: 28, color: '#FFFFFF' },
-  name: { fontFamily: 'Comfortaa_700Bold', fontSize: 22, color: colors.ink, marginTop: space.md },
-  badges: { flexDirection: 'row', justifyContent: 'center', marginTop: space.md },
+  name: { fontFamily: 'Comfortaa_700Bold', fontSize: 22, color: colors.ink, marginTop: space.md, textAlign: 'center' },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, marginTop: space.md },
+  contact: { alignItems: 'center', gap: space.sm, marginTop: space.md },
+  contactItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  contactText: { fontFamily: 'Comfortaa_500Medium', fontSize: 13, color: colors.inkSoft },
+  stats: { flexDirection: 'row', alignSelf: 'stretch', gap: space.sm, marginTop: space.xl },
+  stat: { flex: 1, alignItems: 'center', paddingVertical: space.md, borderRadius: radius.md, backgroundColor: colors.sand },
+  statValue: { fontFamily: 'Comfortaa_700Bold', fontSize: 22, color: colors.primary },
+  statLabel: { fontFamily: 'Comfortaa_500Medium', fontSize: 11, color: colors.muted, marginTop: 2 },
 
-  toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    marginTop: space.md,
-    padding: space.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-  },
-  toastText: { fontFamily: 'Comfortaa_600SemiBold', fontSize: 13, color: colors.primary },
-
-  section: {
+  // Titres de section
+  sectionTitle: {
     fontFamily: 'Comfortaa_700Bold',
     fontSize: 12,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     color: colors.muted,
-    marginTop: space.xl,
     marginBottom: space.sm,
     paddingHorizontal: space.xs,
   },
-  form: {
-    padding: space.lg,
-    gap: space.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-  },
-  field: { gap: 6 },
-  fieldLabel: { fontFamily: 'Comfortaa_600SemiBold', fontSize: 12, color: colors.inkSoft },
-  input: {
-    minHeight: 50,
-    paddingHorizontal: space.md,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    backgroundColor: colors.sand,
-    fontFamily: 'Comfortaa_500Medium',
-    fontSize: 15,
-    color: colors.ink,
-  },
-  inputError: { borderColor: colors.danger },
-  phoneRow: {
-    flexDirection: 'row',
+
+  // Formulaire
+  formCard: { ...card, paddingHorizontal: space.lg, paddingBottom: space.lg, paddingTop: space.xs },
+  fieldRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg },
+  col: { flexGrow: 1, flexBasis: 220 },
+  formAction: { marginTop: space.xl },
+
+  // Tuiles d'activité
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  tile: { ...card, flexGrow: 1, flexBasis: 200, padding: space.lg, ...shadow.soft },
+  tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tileIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
-    minHeight: 50,
-    paddingHorizontal: space.md,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    backgroundColor: colors.sand,
-    gap: space.sm,
+    justifyContent: 'center',
   },
-  prefix: { fontFamily: 'Comfortaa_700Bold', fontSize: 15, color: colors.inkSoft },
-  phoneInput: { flex: 1, fontFamily: 'Comfortaa_500Medium', fontSize: 15, color: colors.ink },
-  error: { fontFamily: 'Comfortaa_500Medium', fontSize: 12, color: colors.danger },
+  tileLabel: { fontFamily: 'Comfortaa_700Bold', fontSize: 14, color: colors.ink, marginTop: space.md },
+  tileHint: { fontFamily: 'Comfortaa_500Medium', fontSize: 12, color: colors.muted, marginTop: 2 },
+
+  // Liste du compte
+  listCard: { ...card, overflow: 'hidden' },
+  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  infoRow: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: 2 },
+  infoLabel: { fontFamily: 'Comfortaa_600SemiBold', fontSize: 12, color: colors.muted },
+  infoValue: { fontFamily: 'Comfortaa_700Bold', fontSize: 15, color: colors.ink },
+
+  // Préférences et confidentialité
+  prefRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
+  prefCol: { flexGrow: 1, flexBasis: 280 },
+  prefCard: { ...card, padding: space.lg, gap: space.md },
+  prefHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  prefIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  prefText: { flex: 1 },
+  prefTitle: { fontFamily: 'Comfortaa_700Bold', fontSize: 14, color: colors.ink },
+  prefSub: { fontFamily: 'Comfortaa_500Medium', fontSize: 12, color: colors.muted, marginTop: 1 },
+  segment: { flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: colors.sandDeep },
+  segItem: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 999 },
+  segItemOn: { backgroundColor: colors.primary },
+  segText: { fontFamily: 'Comfortaa_600SemiBold', fontSize: 13, color: colors.inkSoft },
+  segTextOn: { color: '#FFFFFF', fontFamily: 'Comfortaa_700Bold' },
+  privacyRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  privacyText: { flex: 1, fontFamily: 'Comfortaa_500Medium', fontSize: 13, lineHeight: 20, color: colors.inkSoft },
+  dangerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start', paddingVertical: space.sm },
+  dangerText: { fontFamily: 'Comfortaa_600SemiBold', fontSize: 13, color: colors.danger },
 
   signOut: { marginTop: space.xl },
 });
