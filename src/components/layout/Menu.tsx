@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
-import type { Href } from 'expo-router';
-import { usePathname, useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Ionicons } from "@expo/vector-icons";
+import type { Href } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Animated,
   Easing,
@@ -16,13 +16,23 @@ import {
   View,
   type LayoutChangeEvent,
   type PressableStateCallbackType,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { LANGUAGES, useLanguage, type Language, type LanguageCode } from '@/lib/language';
-import { MENU_ITEMS, ROUTES, type IconName, type MenuItem } from '@/lib/navigation';
-import { useTriage } from '@/store';
-import { colors, shadow } from '@/theme';
+import {
+  LANGUAGES,
+  useLanguage,
+  type Language,
+  type LanguageCode,
+} from "@/lib/language";
+import {
+  MENU_ITEMS,
+  ROUTES,
+  type IconName,
+  type MenuItem,
+} from "@/lib/navigation";
+import { useTriage } from "@/store";
+import { colors, shadow } from "@/theme";
 
 /* ------------------------------------------------------------------ */
 /*  Design                                                             */
@@ -32,12 +42,12 @@ const GREEN = colors.primary;
 const GREEN_DARK = colors.ink;
 const TINT = colors.primarySoft;
 const CREAM = colors.sand;
-const WHITE = '#FFFFFF';
+const WHITE = "#FFFFFF";
 const CORNER = 24;
 const DESKTOP_MIN = 1280;
-const NATIVE = Platform.OS !== 'web';
+const NATIVE = Platform.OS !== "web";
 
-const LOGO = require('../../../assets/images/logo.png');
+const LOGO = require("../../../assets/images/logo.png");
 
 type HoverState = PressableStateCallbackType & { hovered?: boolean };
 
@@ -57,24 +67,24 @@ function useNav() {
 
   // Bouton principal : inscription si déconnecté.
   const cta: { label: string; icon: IconName; href: Href } = !profile
-    ? { label: 'Créer mon compte', icon: 'person-add', href: ROUTES.register }
-    : profile.role === 'medecin'
-      ? { label: 'Espace médecin', icon: 'medkit', href: '/espace-medecin' }
-      : { label: 'Nouvelle évaluation', icon: 'pulse', href: '/triage' };
+    ? { label: "Créer mon compte", icon: "person-add", href: ROUTES.register }
+    : profile.role === "medecin"
+      ? { label: "Espace médecin", icon: "medkit", href: "/espace-medecin" }
+      : { label: "Nouvelle évaluation", icon: "pulse", href: "/triage" };
 
   // Bouton rond : connexion si déconnecté, profil sinon.
   const account: { label: string; icon: IconName; href: Href } = profile
-    ? { label: 'Mon profil', icon: 'person', href: '/profil' }
-    : { label: 'Se connecter', icon: 'log-in-outline', href: ROUTES.login };
+    ? { label: "Mon profil", icon: "person", href: "/profil" }
+    : { label: "Se connecter", icon: "log-in-outline", href: ROUTES.login };
 
   const isActive = (href?: Href) => {
-    if (typeof href !== 'string') return false;
-    return href === '/' ? pathname === '/' : pathname.startsWith(href);
+    if (typeof href !== "string") return false;
+    return href === "/" ? pathname === "/" : pathname.startsWith(href);
   };
 
   const go = (href: Href) => {
     if (isActive(href)) return;
-    if (href === '/') router.replace('/');
+    if (href === "/") router.replace("/");
     else router.push(href);
   };
 
@@ -95,7 +105,11 @@ export function Menu({ title }: Props) {
   const { width } = useWindowDimensions();
   const nav = useNav();
 
-  return width >= DESKTOP_MIN ? <DesktopMenu nav={nav} /> : <MobileMenu nav={nav} title={title} />;
+  return width >= DESKTOP_MIN ? (
+    <DesktopMenu nav={nav} />
+  ) : (
+    <MobileMenu nav={nav} title={title} />
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -119,7 +133,11 @@ function BarShell({
       onLayout={onLayout}
       style={[
         styles.bar,
-        { borderBottomLeftRadius: radius, borderBottomRightRadius: radius, paddingTop: insets.top },
+        {
+          borderBottomLeftRadius: radius,
+          borderBottomRightRadius: radius,
+          paddingTop: insets.top,
+        },
       ]}
     >
       {children}
@@ -134,12 +152,15 @@ function Logo({ size }: { size: number }) {
     <Pressable
       accessibilityRole="link"
       accessibilityLabel="Accueil — DPS Minsanté"
-      onPress={() => router.replace('/')}
-      style={(state) => [styles.logoWrap, (state as HoverState).hovered && styles.logoHover]}
+      onPress={() => router.replace("/")}
+      style={(state) => [
+        styles.logoWrap,
+        (state as HoverState).hovered && styles.logoHover,
+      ]}
     >
       <Image
         source={LOGO}
-        style={{ width: size, height: size, mixBlendMode: 'multiply' }}
+        style={{ width: size, height: size, mixBlendMode: "multiply" }}
         resizeMode="contain"
         accessibilityIgnoresInvertColors
       />
@@ -157,7 +178,10 @@ function useRotation(on: boolean) {
       useNativeDriver: NATIVE,
     }).start();
   }, [on, value]);
-  return value.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
+  return value.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "180deg"],
+  });
 }
 
 /** Fade doux du fond au survol : aucun bord, juste un tint léger. */
@@ -224,7 +248,11 @@ function AccountButton({
       hitSlop={6}
       style={(state) => {
         const { pressed, hovered } = state as HoverState;
-        return [styles.account, hovered && styles.accountHover, pressed && styles.accountPressed];
+        return [
+          styles.account,
+          hovered && styles.accountHover,
+          pressed && styles.accountPressed,
+        ];
       }}
     >
       <Ionicons name={icon} size={20} color={GREEN} />
@@ -301,7 +329,10 @@ function LangItem({
           {lang.code.toUpperCase()}
         </Text>
       </View>
-      <Text style={[styles.langName, active && styles.langNameOn]} numberOfLines={1}>
+      <Text
+        style={[styles.langName, active && styles.langNameOn]}
+        numberOfLines={1}
+      >
         {lang.nom}
       </Text>
       {active ? <Ionicons name="checkmark" size={16} color={GREEN} /> : null}
@@ -316,17 +347,25 @@ function LangList({
   current: LanguageCode;
   onSelect: (lang: Language) => void;
 }) {
+  const { height } = useWindowDimensions();
+
   return (
     <View>
       <Text style={styles.langHeading}>LANGUE</Text>
-      {LANGUAGES.map((lang) => (
-        <LangItem
-          key={lang.code}
-          lang={lang}
-          active={lang.code === current}
-          onPress={() => onSelect(lang)}
-        />
-      ))}
+      <ScrollView
+        style={{ maxHeight: Math.min(360, height * 0.55) }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {LANGUAGES.map((lang) => (
+          <LangItem
+            key={lang.code}
+            lang={lang}
+            active={lang.code === current}
+            onPress={() => onSelect(lang)}
+          />
+        ))}
+      </ScrollView>
     </View>
   );
 }
@@ -336,13 +375,21 @@ function DeskLang() {
   const [open, setOpen] = useState(false);
 
   return (
-    <Pressable
-      accessible={false}
-      onHoverIn={() => setOpen(true)}
-      onHoverOut={() => setOpen(false)}
-      style={styles.langWrap}
-    >
-      <LangTrigger code={language.code} open={open} onPress={() => setOpen((v) => !v)} />
+    <View style={styles.langWrap}>
+      {/* Clic en dehors = fermeture (remplace le survol) */}
+      {open ? (
+        <Pressable
+          accessible={false}
+          style={styles.langBackdrop}
+          onPress={() => setOpen(false)}
+        />
+      ) : null}
+
+      <LangTrigger
+        code={language.code}
+        open={open}
+        onPress={() => setOpen((v) => !v)}
+      />
 
       {open ? (
         <View style={styles.langDropWrap}>
@@ -357,10 +404,9 @@ function DeskLang() {
           </View>
         </View>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
-
 /* ------------------------------------------------------------------ */
 /*  DESKTOP : logo | liens | actions (space-between)                   */
 /* ------------------------------------------------------------------ */
@@ -370,7 +416,7 @@ function DesktopMenu({ nav }: { nav: Nav }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   // Pas de lien « Accueil » ici : le logo ramène à l'accueil.
-  const links = items.filter((item) => item.key !== 'home');
+  const links = items.filter((item) => item.key !== "home");
 
   return (
     <BarShell>
@@ -414,7 +460,12 @@ function DesktopMenu({ nav }: { nav: Nav }) {
             label={account.label}
             onPress={() => go(account.href)}
           />
-          <CtaPill desktop label={cta.label} icon={cta.icon} onPress={() => go(cta.href)} />
+          <CtaPill
+            desktop
+            label={cta.label}
+            icon={cta.icon}
+            onPress={() => go(cta.href)}
+          />
         </View>
       </View>
     </BarShell>
@@ -477,14 +528,21 @@ function DeskGroup({
 
   return (
     // Le survol du déclencheur ET du panneau garde le sous-menu ouvert.
-    <Pressable accessible={false} onHoverIn={onOpen} onHoverOut={onClose} style={styles.group}>
+    <Pressable
+      accessible={false}
+      onHoverIn={onOpen}
+      onHoverOut={onClose}
+      style={styles.group}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={() => (open ? onClose() : onOpen())}
         style={styles.deskLinkWrap}
       >
-        <Animated.View style={[styles.deskLinkTint, { opacity: tintOpacity }]} />
+        <Animated.View
+          style={[styles.deskLinkTint, { opacity: tintOpacity }]}
+        />
         <Ionicons name={item.icon} size={17} color={color} />
         <Text style={[styles.deskLabel, { color }]} numberOfLines={1}>
           {item.label}
@@ -537,7 +595,9 @@ function DropItem({
       <View style={[styles.dropIcon, hovered && styles.dropIconHover]}>
         <Ionicons name={icon} size={14} color={GREEN} />
       </View>
-      <Text style={[styles.dropLabel, { color: hovered ? GREEN_DARK : GREEN }]}>{label}</Text>
+      <Text style={[styles.dropLabel, { color: hovered ? GREEN_DARK : GREEN }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -598,7 +658,7 @@ function MobileMenu({ nav, title }: { nav: Nav; title?: string }) {
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/');
+    else router.replace("/");
   };
 
   const navigate = (href: Href) => {
@@ -611,11 +671,17 @@ function MobileMenu({ nav, title }: { nav: Nav; title?: string }) {
     setExpanded((prev) => (prev === key ? null : key));
   };
 
-  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] });
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-14, 0],
+  });
 
   return (
     <>
-      <BarShell flat={open} onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
+      <BarShell
+        flat={open}
+        onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
+      >
         <View style={[styles.mobRow, { paddingHorizontal: padX }]}>
           {title ? (
             <View style={styles.mobLeft}>
@@ -637,15 +703,24 @@ function MobileMenu({ nav, title }: { nav: Nav; title?: string }) {
           )}
 
           <View style={styles.mobActions}>
-            <LangTrigger code={language.code} open={langOpen} onPress={toggleLang} compact />
+            <LangTrigger
+              code={language.code}
+              open={langOpen}
+              onPress={toggleLang}
+              compact
+            />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={open ? 'Fermer le menu' : 'Ouvrir le menu'}
+              accessibilityLabel={open ? "Fermer le menu" : "Ouvrir le menu"}
               accessibilityState={{ expanded: open }}
               onPress={toggleMenu}
               style={styles.burger}
             >
-              <Ionicons name={open ? 'close' : 'menu'} size={22} color={WHITE} />
+              <Ionicons
+                name={open ? "close" : "menu"}
+                size={22}
+                color={WHITE}
+              />
             </Pressable>
           </View>
         </View>
@@ -674,7 +749,13 @@ function MobileMenu({ nav, title }: { nav: Nav; title?: string }) {
 
       {mounted ? (
         <View style={[styles.overlay, { top: barHeight }]}>
-          <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              styles.backdrop,
+              { opacity: progress },
+            ]}
+          >
             <Pressable
               accessibilityLabel="Fermer le menu"
               style={StyleSheet.absoluteFill}
@@ -683,7 +764,10 @@ function MobileMenu({ nav, title }: { nav: Nav; title?: string }) {
           </Animated.View>
 
           <Animated.View
-            style={[styles.panelShadow, { opacity: progress, transform: [{ translateY }] }]}
+            style={[
+              styles.panelShadow,
+              { opacity: progress, transform: [{ translateY }] },
+            ]}
           >
             <View style={styles.panel}>
               <ScrollView
@@ -725,7 +809,7 @@ function MobileMenu({ nav, title }: { nav: Nav; title?: string }) {
                       onPress={() => {
                         close();
                         signOut();
-                        router.replace('/');
+                        router.replace("/");
                       }}
                       style={styles.signOut}
                       hitSlop={8}
@@ -767,10 +851,20 @@ function MobRow({
       <Pressable
         accessibilityRole="button"
         accessibilityState={hasChildren ? { expanded } : { selected: active }}
-        onPress={() => (hasChildren ? onToggle() : item.href && onGo(item.href))}
-        style={({ pressed }) => [styles.row, (pressed || active) && styles.rowTint]}
+        onPress={() =>
+          hasChildren ? onToggle() : item.href && onGo(item.href)
+        }
+        style={({ pressed }) => [
+          styles.row,
+          (pressed || active) && styles.rowTint,
+        ]}
       >
-        <Ionicons name={item.icon} size={17} color={GREEN} style={styles.rowIcon} />
+        <Ionicons
+          name={item.icon}
+          size={17}
+          color={GREEN}
+          style={styles.rowIcon}
+        />
         <Text style={styles.rowLabel}>{item.label}</Text>
         {hasChildren ? (
           <Animated.View style={{ transform: [{ rotate }] }}>
@@ -790,7 +884,12 @@ function MobRow({
                 (pressed || isActive(child.href)) && styles.rowTint,
               ]}
             >
-              <Ionicons name={child.icon} size={15} color={GREEN} style={styles.subIcon} />
+              <Ionicons
+                name={child.icon}
+                size={15}
+                color={GREEN}
+                style={styles.subIcon}
+              />
               <Text style={styles.subLabel}>{child.label}</Text>
             </Pressable>
           ))
@@ -810,24 +909,24 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
 
-  logoWrap: { alignItems: 'center', justifyContent: 'center' },
+  logoWrap: { alignItems: "center", justifyContent: "center" },
   logoHover: { opacity: 0.8 },
 
   cta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 8,
     borderRadius: 999,
     backgroundColor: GREEN,
     ...shadow.soft,
   },
   ctaDesktop: { paddingHorizontal: 24, paddingVertical: 12, flexShrink: 0 },
-  ctaFull: { paddingHorizontal: 20, paddingVertical: 12, alignSelf: 'stretch' },
+  ctaFull: { paddingHorizontal: 20, paddingVertical: 12, alignSelf: "stretch" },
   ctaLift: { transform: [{ translateY: -2 }], ...shadow.card },
   ctaPressed: { transform: [{ scale: 0.96 }] },
   ctaText: {
-    fontFamily: 'Comfortaa_700Bold',
+    fontFamily: "Comfortaa_700Bold",
     fontSize: 15,
     color: WHITE,
   },
@@ -839,15 +938,15 @@ const styles = StyleSheet.create({
     backgroundColor: WHITE,
     borderWidth: 1.5,
     borderColor: GREEN,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   accountHover: { backgroundColor: TINT },
   accountPressed: { transform: [{ scale: 0.94 }] },
 
   lang: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     height: 44,
     paddingHorizontal: 12,
@@ -858,21 +957,21 @@ const styles = StyleSheet.create({
   },
   langHover: { backgroundColor: TINT },
   langCode: {
-    fontFamily: 'Comfortaa_700Bold',
+    fontFamily: "Comfortaa_700Bold",
     fontSize: 14,
     color: GREEN,
     letterSpacing: 0.5,
   },
-  langWrap: { position: 'relative', zIndex: 45 },
+  langWrap: { position: "relative", zIndex: 45 },
   langDropWrap: {
-    position: 'absolute',
-    top: '100%',
+    position: "absolute",
+    top: "100%",
     right: 0,
     width: 248,
     paddingTop: 10,
     zIndex: 60,
   },
-  langSheet: { alignSelf: 'flex-end', marginTop: 8, width: 248 },
+  langSheet: { alignSelf: "flex-end", marginTop: 8, width: 248 },
   langPanel: {
     borderRadius: 16,
     borderWidth: 1,
@@ -882,7 +981,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   langHeading: {
-    fontFamily: 'Comfortaa_700Bold',
+    fontFamily: "Comfortaa_700Bold",
     fontSize: 11,
     letterSpacing: 1.4,
     color: colors.muted,
@@ -891,8 +990,8 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   langItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -902,80 +1001,80 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: TINT,
     borderWidth: 1,
     borderColor: colors.line,
   },
   langBadgeOn: { backgroundColor: GREEN, borderColor: GREEN },
   langBadgeText: {
-    fontFamily: 'Comfortaa_700Bold',
+    fontFamily: "Comfortaa_700Bold",
     fontSize: 12,
     color: GREEN,
   },
   langBadgeTextOn: { color: WHITE },
   langName: {
-    fontFamily: 'Comfortaa_500Medium',
+    fontFamily: "Comfortaa_500Medium",
     fontSize: 15,
     color: GREEN,
     flex: 1,
   },
-  langNameOn: { fontFamily: 'Comfortaa_700Bold' },
+  langNameOn: { fontFamily: "Comfortaa_700Bold" },
 
   /* ---- Desktop ---- */
   deskRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     minHeight: 124,
     paddingHorizontal: 32,
   },
   deskLinks: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 108,
   },
   deskActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     flexShrink: 0,
   },
-  group: { position: 'relative', zIndex: 40 },
+  group: { position: "relative", zIndex: 40 },
 
   /* ---- Lien de nav : tint doux sans bordure ---- */
   deskLinkWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    position: 'relative',
+    position: "relative",
   },
   deskLinkTint: {
     ...StyleSheet.absoluteFillObject,
     borderRadius: 999,
     backgroundColor: TINT,
-    pointerEvents: 'none',
+    pointerEvents: "none",
   },
   deskLabel: {
-    fontFamily: 'Comfortaa_600SemiBold',
+    fontFamily: "Comfortaa_600SemiBold",
     fontSize: 16,
   },
 
   /* ---- Sous-menu ---- */
   dropWrap: {
-    position: 'absolute',
-    top: '100%',
-    left: '50%',
+    position: "absolute",
+    top: "100%",
+    left: "50%",
     marginLeft: -144,
     width: 288,
     paddingTop: 10,
     zIndex: 50,
   },
   dropPanel: {
-    overflow: 'hidden',
+    overflow: "hidden",
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.line,
@@ -983,8 +1082,8 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   dropItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -994,29 +1093,29 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: TINT,
     borderWidth: 1,
     borderColor: colors.line,
   },
   dropIconHover: { transform: [{ scale: 1.1 }] },
   dropLabel: {
-    fontFamily: 'Comfortaa_600SemiBold',
+    fontFamily: "Comfortaa_600SemiBold",
     fontSize: 15,
     flex: 1,
   },
 
   /* ---- Mobile ---- */
   mobRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
     minHeight: 96,
   },
-  mobLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  mobActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  mobLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
+  mobActions: { flexDirection: "row", alignItems: "center", gap: 10 },
   backBtn: {
     width: 40,
     height: 40,
@@ -1024,11 +1123,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   title: {
-    fontFamily: 'Comfortaa_700Bold',
+    fontFamily: "Comfortaa_700Bold",
     fontSize: 18,
     color: GREEN,
     flex: 1,
@@ -1038,13 +1137,20 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 12,
     backgroundColor: GREEN,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     ...shadow.soft,
   },
 
-  overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, elevation: 10 },
-  backdrop: { backgroundColor: 'rgba(15, 30, 30, 0.28)' },
+  overlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 10,
+    elevation: 10,
+  },
+  backdrop: { backgroundColor: "rgba(15, 30, 30, 0.28)" },
   panelShadow: {
     backgroundColor: CREAM,
     borderBottomLeftRadius: CORNER,
@@ -1055,46 +1161,46 @@ const styles = StyleSheet.create({
     backgroundColor: CREAM,
     borderBottomLeftRadius: CORNER,
     borderBottomRightRadius: CORNER,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   list: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 16, gap: 4 },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 12,
   },
   rowTint: { backgroundColor: TINT },
-  rowIcon: { width: 20, textAlign: 'center' },
+  rowIcon: { width: 20, textAlign: "center" },
   rowLabel: {
-    fontFamily: 'Comfortaa_600SemiBold',
+    fontFamily: "Comfortaa_600SemiBold",
     fontSize: 15,
     color: GREEN,
     flex: 1,
   },
   subRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     paddingLeft: 48,
     paddingRight: 16,
     paddingVertical: 10,
     borderRadius: 12,
   },
-  subIcon: { width: 16, textAlign: 'center' },
+  subIcon: { width: 16, textAlign: "center" },
   subLabel: {
-    fontFamily: 'Comfortaa_500Medium',
+    fontFamily: "Comfortaa_500Medium",
     fontSize: 15,
     color: GREEN,
   },
   ctaZone: { paddingHorizontal: 24, paddingBottom: 24, gap: 8 },
-  ctaRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  ctaRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   ctaGrow: { flex: 1 },
-  signOut: { alignItems: 'center', paddingVertical: 6 },
+  signOut: { alignItems: "center", paddingVertical: 6 },
   signOutText: {
-    fontFamily: 'Comfortaa_600SemiBold',
+    fontFamily: "Comfortaa_600SemiBold",
     fontSize: 14,
     color: colors.muted,
   },

@@ -1,43 +1,36 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
-import { Master } from '@/components/layout';
-import { Button, CheckCard, OptionCard, Progress } from '@/components/ui';
-import type { IconName } from '@/lib/navigation';
-import { evaluate, questions, type Answers, type Question } from '@/lib/triage';
-import { useTriage } from '@/store';
-import { colors, font, space } from '@/theme';
-
-/* ------------------------------------------------------------------ */
-/*  Catégories                                                         */
-/* ------------------------------------------------------------------ */
+import { Master } from "@/components/layout";
+import { Button, CheckCard, OptionCard, Progress } from "@/components/ui";
+import { T } from "@/components/ui/T";
+import type { IconName } from "@/lib/navigation";
+import { evaluate, questions, type Answers, type Question } from "@/lib/triage";
+import { useTriage } from "@/store";
+import { colors, font, space } from "@/theme";
 
 const CATEGORIES: Record<string, { label: string; icon: IconName }> = {
-  pour_qui: { label: 'Pour qui', icon: 'people-outline' },
-  age: { label: 'Âge', icon: 'calendar-outline' },
-  sexe: { label: 'Sexe', icon: 'person-outline' },
-  symptome: { label: 'Symptôme', icon: 'pulse' },
-  duree: { label: 'Durée', icon: 'time-outline' },
-  intensite: { label: 'Intensité', icon: 'speedometer-outline' },
-  fievre: { label: 'Fièvre', icon: 'thermometer-outline' },
-  alertes: { label: "Signes d'alerte", icon: 'warning-outline' },
-  antecedents: { label: 'Antécédents', icon: 'medical-outline' },
+  pour_qui: { label: "Pour qui", icon: "people-outline" },
+  age: { label: "Âge", icon: "calendar-outline" },
+  sexe: { label: "Sexe", icon: "person-outline" },
+  symptome: { label: "Symptôme", icon: "pulse" },
+  duree: { label: "Durée", icon: "time-outline" },
+  intensite: { label: "Intensité", icon: "speedometer-outline" },
+  fievre: { label: "Fièvre", icon: "thermometer-outline" },
+  alertes: { label: "Signes d'alerte", icon: "warning-outline" },
+  antecedents: { label: "Antécédents", icon: "medical-outline" },
 };
 
 const FALLBACK: { label: string; icon: IconName } = {
-  label: 'Question',
-  icon: 'help-circle-outline',
+  label: "Question",
+  icon: "help-circle-outline",
 };
 
 function getCategory(q: Question) {
   return CATEGORIES[q.id] ?? FALLBACK;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Écran                                                              */
-/* ------------------------------------------------------------------ */
 
 export default function TriageScreen() {
   const router = useRouter();
@@ -54,13 +47,13 @@ export default function TriageScreen() {
     if (lock.current) return;
     lock.current = true;
     setResult(evaluate(finalAnswers));
-    router.replace('/resultat');
+    router.replace("/resultat");
   }
 
   function goNext(value: string | string[] | undefined) {
     if (!question) return;
     const merged: Answers = { ...answers, [question.id]: value };
-    setAnswer(question.id, value ?? '');
+    setAnswer(question.id, value ?? "");
     if (isLast) {
       finish(merged);
     } else {
@@ -88,7 +81,7 @@ export default function TriageScreen() {
 
   function toggleMulti(value: string) {
     if (!question) return;
-    const exclusive = question.id === 'antecedents' ? 'aucun' : null;
+    const exclusive = question.id === "antecedents" ? "aucun" : null;
     let next: string[];
     if (multiValue.includes(value)) {
       next = multiValue.filter((v) => v !== value);
@@ -123,10 +116,10 @@ export default function TriageScreen() {
           <View style={styles.footerBack}>
             <Button label="Retour" variant="ghost" onPress={back} />
           </View>
-          {question.type === 'multi' ? (
+          {question.type === "multi" ? (
             <View style={styles.footerNext}>
               <Button
-                label={isLast ? 'Voir le résultat' : 'Continuer'}
+                label={isLast ? "Voir le résultat" : "Continuer"}
                 onPress={() => goNext(multiValue)}
               />
             </View>
@@ -137,13 +130,13 @@ export default function TriageScreen() {
       <View style={styles.container}>
         <View style={styles.header}>
           <View style={styles.stepPill}>
-            <Text style={styles.stepPillText}>
-              Étape {index + 1} / {questions.length}
-            </Text>
+            <T style={styles.stepPillText}>
+              {`Étape ${index + 1} / ${questions.length}`}
+            </T>
           </View>
           {question.optional ? (
             <View style={styles.optionalPill}>
-              <Text style={styles.optionalPillText}>Facultatif</Text>
+              <T style={styles.optionalPillText}>Facultatif</T>
             </View>
           ) : null}
         </View>
@@ -152,15 +145,15 @@ export default function TriageScreen() {
 
         <View style={styles.category}>
           <Ionicons name={category.icon} size={13} color={colors.primary} />
-          <Text style={styles.categoryText}>{category.label}</Text>
+          <T style={styles.categoryText}>{category.label}</T>
         </View>
 
-        <Text style={styles.question}>{question.title}</Text>
-        {question.hint ? <Text style={styles.hint}>{question.hint}</Text> : null}
+        <T style={styles.question}>{question.title}</T>
+        {question.hint ? <T style={styles.hint}>{question.hint}</T> : null}
 
         <View style={styles.options}>
           {question.options.map((option) => {
-            if (question.type === 'multi') {
+            if (question.type === "multi") {
               return (
                 <CheckCard
                   key={option.value}
@@ -183,15 +176,15 @@ export default function TriageScreen() {
         </View>
 
         {question.optional ? (
-          <Text style={styles.skipHint}>
+          <T style={styles.skipHint}>
             Tu peux continuer sans rien sélectionner.
-          </Text>
+          </T>
         ) : null}
 
-        {question.type === 'multi' && multiValue.length > 0 ? (
-          <Text style={styles.selectedHint}>
-            {multiValue.length} sélectionné{multiValue.length > 1 ? 's' : ''}
-          </Text>
+        {question.type === "multi" && multiValue.length > 0 ? (
+          <T style={styles.selectedHint}>
+            {`${multiValue.length} sélectionné${multiValue.length > 1 ? "s" : ""}`}
+          </T>
         ) : null}
       </View>
     </Master>
@@ -199,15 +192,11 @@ export default function TriageScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-    maxWidth: 720,
-    alignSelf: 'center',
-  },
+  container: { width: "100%", maxWidth: 720, alignSelf: "center" },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: space.sm,
   },
   stepPill: {
@@ -217,7 +206,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   stepPillText: {
-    fontFamily: 'Comfortaa_700Bold',
+    fontFamily: "Comfortaa_700Bold",
     fontSize: 11,
     color: colors.primary,
     letterSpacing: 0.3,
@@ -229,15 +218,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sandDeep,
   },
   optionalPillText: {
-    fontFamily: 'Comfortaa_600SemiBold',
+    fontFamily: "Comfortaa_600SemiBold",
     fontSize: 11,
     color: colors.inkSoft,
   },
   category: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 5,
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
     marginTop: space.xl,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -245,44 +234,34 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   categoryText: {
-    fontFamily: 'Comfortaa_700Bold',
+    fontFamily: "Comfortaa_700Bold",
     fontSize: 10,
     color: colors.primary,
     letterSpacing: 1,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
   },
-  question: {
-    ...font.h2,
-    color: colors.ink,
-    marginTop: space.md,
-  },
+  question: { ...font.h2, color: colors.ink, marginTop: space.md },
   hint: {
     ...font.small,
     color: colors.inkSoft,
     marginTop: space.sm,
     lineHeight: 20,
   },
-  options: {
-    marginTop: space.xl,
-    gap: space.sm,
-  },
+  options: { marginTop: space.xl, gap: space.sm },
   skipHint: {
     ...font.small,
     color: colors.muted,
     marginTop: space.md,
-    textAlign: 'center',
+    textAlign: "center",
   },
   selectedHint: {
-    fontFamily: 'Comfortaa_600SemiBold',
+    fontFamily: "Comfortaa_600SemiBold",
     fontSize: 12,
     color: colors.primary,
-    textAlign: 'center',
+    textAlign: "center",
     marginTop: space.md,
   },
-  footerRow: {
-    flexDirection: 'row',
-    gap: space.md,
-  },
+  footerRow: { flexDirection: "row", gap: space.md },
   footerBack: { flex: 1 },
   footerNext: { flex: 2 },
 });

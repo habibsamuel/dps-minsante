@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,10 +8,12 @@ import {
   View,
   type StyleProp,
   type ViewStyle,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { colors, font, radius, shadow, space } from '@/theme';
+import { colors, font, radius, shadow, space } from "@/theme";
+
+import { T } from "./ui/T";
 
 export function Screen({
   children,
@@ -25,7 +27,7 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   return (
-    <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={["left", "right", "bottom"]}>
       {scroll ? (
         <ScrollView
           contentContainerStyle={[styles.content, contentStyle]}
@@ -34,7 +36,9 @@ export function Screen({
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.content, styles.flex, contentStyle]}>{children}</View>
+        <View style={[styles.content, styles.flex, contentStyle]}>
+          {children}
+        </View>
       )}
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </SafeAreaView>
@@ -65,10 +69,10 @@ export function Card({
 
 export function Badge({
   label,
-  tone = 'neutral',
+  tone = "neutral",
 }: {
   label: string;
-  tone?: 'neutral' | 'calm' | 'warning' | 'danger' | 'primary';
+  tone?: "neutral" | "calm" | "warning" | "danger" | "primary";
 }) {
   const toneStyle = {
     neutral: { bg: colors.sandDeep, fg: colors.inkSoft },
@@ -88,28 +92,28 @@ export function Badge({
 export function Button({
   label,
   onPress,
-  variant = 'primary',
+  variant = "primary",
   disabled,
   loading,
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  variant?: "primary" | "secondary" | "ghost" | "danger";
   disabled?: boolean;
   loading?: boolean;
 }) {
   const bg =
-    variant === 'primary'
+    variant === "primary"
       ? colors.primary
-      : variant === 'danger'
+      : variant === "danger"
         ? colors.danger
-        : variant === 'secondary'
+        : variant === "secondary"
           ? colors.primarySoft
-          : 'transparent';
+          : "transparent";
   const fg =
-    variant === 'primary' || variant === 'danger'
-      ? '#FFFFFF'
-      : variant === 'secondary'
+    variant === "primary" || variant === "danger"
+      ? "#FFFFFF"
+      : variant === "secondary"
         ? colors.primary
         : colors.inkSoft;
 
@@ -121,7 +125,7 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: bg },
-        variant === 'ghost' && styles.buttonGhost,
+        variant === "ghost" && styles.buttonGhost,
         (disabled || loading) && styles.buttonDisabled,
         pressed && !disabled && styles.buttonPressed,
       ]}
@@ -129,7 +133,7 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
-        <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+        <T style={[styles.buttonText, { color: fg }]}>{label}</T>
       )}
     </Pressable>
   );
@@ -158,10 +162,10 @@ export function OptionCard({
       ]}
     >
       <View style={styles.optionText}>
-        <Text style={[styles.optionLabel, selected && styles.optionLabelSelected]}>
+        <T style={[styles.optionLabel, selected && styles.optionLabelSelected]}>
           {label}
-        </Text>
-        {sub ? <Text style={styles.optionSub}>{sub}</Text> : null}
+        </T>
+        {sub ? <T style={styles.optionSub}>{sub}</T> : null}
       </View>
       <View style={[styles.radio, selected && styles.radioSelected]}>
         {selected ? <View style={styles.radioDot} /> : null}
@@ -190,7 +194,9 @@ export function CheckCard({
         pressed && styles.optionPressed,
       ]}
     >
-      <Text style={[styles.optionLabel, selected && styles.optionLabelSelected]}>{label}</Text>
+      <T style={[styles.optionLabel, selected && styles.optionLabelSelected]}>
+        {label}
+      </T>
       <View style={[styles.check, selected && styles.checkSelected]}>
         {selected ? <Text style={styles.checkMark}>✓</Text> : null}
       </View>
@@ -222,7 +228,11 @@ export function Bullet({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xxl },
+  content: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: space.xxl,
+  },
   flex: { flex: 1 },
   footer: {
     paddingHorizontal: space.lg,
@@ -244,27 +254,30 @@ const styles = StyleSheet.create({
     ...shadow.soft,
   },
   badge: {
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
     paddingHorizontal: space.md,
     paddingVertical: 5,
     borderRadius: radius.pill,
   },
-  badgeText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.2 },
+  badgeText: { fontSize: 12, fontWeight: "700", letterSpacing: 0.2 },
   button: {
     minHeight: 54,
     borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: space.lg,
   },
-  buttonGhost: { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  buttonGhost: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+  },
   buttonDisabled: { opacity: 0.45 },
   buttonPressed: { opacity: 0.85, transform: [{ scale: 0.995 }] },
-  buttonText: { fontSize: 16, fontWeight: '700', letterSpacing: 0.2 },
+  buttonText: { fontSize: 16, fontWeight: "700", letterSpacing: 0.2 },
   option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: space.md,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
@@ -274,10 +287,13 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     marginBottom: space.sm,
   },
-  optionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  optionSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
   optionPressed: { opacity: 0.9 },
   optionText: { flex: 1 },
-  optionLabel: { ...font.body, color: colors.ink, fontWeight: '600' },
+  optionLabel: { ...font.body, color: colors.ink, fontWeight: "600" },
   optionLabelSelected: { color: colors.primaryDark },
   optionSub: { ...font.small, color: colors.muted, marginTop: 2 },
   radio: {
@@ -286,31 +302,47 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1.5,
     borderColor: colors.line,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   radioSelected: { borderColor: colors.primary },
-  radioDot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.primary },
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+  },
   check: {
     width: 24,
     height: 24,
     borderRadius: 8,
     borderWidth: 1.5,
     borderColor: colors.line,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
-  checkSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  checkMark: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  checkSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  checkMark: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
   progressTrack: {
     height: 5,
     backgroundColor: colors.sandDeep,
     borderRadius: radius.pill,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
-  progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: radius.pill },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line, marginVertical: space.lg },
-  bulletRow: { flexDirection: 'row', gap: space.md, marginBottom: space.sm },
+  progressFill: {
+    height: "100%",
+    backgroundColor: colors.primary,
+    borderRadius: radius.pill,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.line,
+    marginVertical: space.lg,
+  },
+  bulletRow: { flexDirection: "row", gap: space.md, marginBottom: space.sm },
   bulletDot: {
     width: 6,
     height: 6,
