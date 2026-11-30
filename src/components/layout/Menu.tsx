@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type { Href } from "expo-router";
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
+import { T } from '@/components/ui/T';
 import {
   Animated,
   Easing,
@@ -224,9 +225,9 @@ function CtaPill({
       }}
     >
       <Ionicons name={icon} size={17} color={WHITE} />
-      <Text style={styles.ctaText} numberOfLines={1}>
+      <T style={styles.ctaText} numberOfLines={1}>
         {label}
-      </Text>
+      </T>
     </Pressable>
   );
 }
@@ -294,7 +295,7 @@ function LangTrigger({
       }}
     >
       <Ionicons name="globe-outline" size={18} color={GREEN} />
-      <Text style={styles.langCode}>{code.toUpperCase()}</Text>
+      <T style={styles.langCode}>{code.toUpperCase()}</T>
       {compact ? null : (
         <Animated.View style={{ transform: [{ rotate }] }}>
           <Ionicons name="chevron-down" size={12} color={GREEN} />
@@ -325,16 +326,16 @@ function LangItem({
       style={[styles.langItem, (hovered || active) && styles.langItemOn]}
     >
       <View style={[styles.langBadge, active && styles.langBadgeOn]}>
-        <Text style={[styles.langBadgeText, active && styles.langBadgeTextOn]}>
+        <T style={[styles.langBadgeText, active && styles.langBadgeTextOn]}>
           {lang.code.toUpperCase()}
-        </Text>
+        </T>
       </View>
-      <Text
+      <T
         style={[styles.langName, active && styles.langNameOn]}
         numberOfLines={1}
       >
         {lang.nom}
-      </Text>
+      </T>
       {active ? <Ionicons name="checkmark" size={16} color={GREEN} /> : null}
     </Pressable>
   );
@@ -351,7 +352,7 @@ function LangList({
 
   return (
     <View>
-      <Text style={styles.langHeading}>LANGUE</Text>
+      <T style={styles.langHeading}>LANGUE</T>
       <ScrollView
         style={{ maxHeight: Math.min(360, height * 0.55) }}
         showsVerticalScrollIndicator={false}
@@ -497,9 +498,9 @@ function DeskLink({
     >
       <Animated.View style={[styles.deskLinkTint, { opacity: tintOpacity }]} />
       <Ionicons name={item.icon} size={17} color={color} />
-      <Text style={[styles.deskLabel, { color }]} numberOfLines={1}>
+      <T style={[styles.deskLabel, { color }]} numberOfLines={1}>
         {item.label}
-      </Text>
+      </T>
     </Pressable>
   );
 }
@@ -544,9 +545,9 @@ function DeskGroup({
           style={[styles.deskLinkTint, { opacity: tintOpacity }]}
         />
         <Ionicons name={item.icon} size={17} color={color} />
-        <Text style={[styles.deskLabel, { color }]} numberOfLines={1}>
+        <T style={[styles.deskLabel, { color }]} numberOfLines={1}>
           {item.label}
-        </Text>
+        </T>
         <Animated.View style={{ transform: [{ rotate }] }}>
           <Ionicons name="chevron-down" size={11} color={color} />
         </Animated.View>
@@ -595,9 +596,9 @@ function DropItem({
       <View style={[styles.dropIcon, hovered && styles.dropIconHover]}>
         <Ionicons name={icon} size={14} color={GREEN} />
       </View>
-      <Text style={[styles.dropLabel, { color: hovered ? GREEN_DARK : GREEN }]}>
+      <T style={[styles.dropLabel, { color: hovered ? GREEN_DARK : GREEN }]}>
         {label}
-      </Text>
+      </T>
     </Pressable>
   );
 }
@@ -694,9 +695,9 @@ function MobileMenu({ nav, title }: { nav: Nav; title?: string }) {
               >
                 <Ionicons name="chevron-back" size={20} color={GREEN} />
               </Pressable>
-              <Text style={styles.title} numberOfLines={1}>
+              <T style={styles.title} numberOfLines={1}>
                 {title}
-              </Text>
+              </T>
             </View>
           ) : (
             <Logo size={72} />
@@ -814,7 +815,7 @@ function MobileMenu({ nav, title }: { nav: Nav; title?: string }) {
                       style={styles.signOut}
                       hitSlop={8}
                     >
-                      <Text style={styles.signOutText}>Se déconnecter</Text>
+                      <T style={styles.signOutText}>Se déconnecter</T>
                     </Pressable>
                   ) : null}
                 </View>
@@ -865,7 +866,7 @@ function MobRow({
           color={GREEN}
           style={styles.rowIcon}
         />
-        <Text style={styles.rowLabel}>{item.label}</Text>
+        <T style={styles.rowLabel}>{item.label}</T>
         {hasChildren ? (
           <Animated.View style={{ transform: [{ rotate }] }}>
             <Ionicons name="chevron-down" size={12} color={GREEN} />
@@ -890,7 +891,7 @@ function MobRow({
                 color={GREEN}
                 style={styles.subIcon}
               />
-              <Text style={styles.subLabel}>{child.label}</Text>
+              <T style={styles.subLabel}>{child.label}</T>
             </Pressable>
           ))
         : null}

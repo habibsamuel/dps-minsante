@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { Master } from '@/components/layout';
+import { T } from '@/components/ui/T';
 import { doctors, specialties, type Doctor, type SpecialtyFilter } from '@/lib/doctors';
 import type { IconName } from '@/lib/navigation';
 import { useTriage } from '@/store';
@@ -49,14 +50,17 @@ export default function DoctorsScreen() {
       <View style={styles.container}>
         {/* ───── Hero ───── */}
         <View style={styles.hero}>
-          <Text style={styles.heroTitle}>Trouver un médecin</Text>
-          <Text style={styles.heroLede}>
+          <T style={styles.heroTitle}>Trouver un médecin</T>
+          <T style={styles.heroLede}>
             {result?.level === 'consultation'
               ? 'Ton évaluation suggère un avis médical. Choisis un praticien, il recevra le résumé de tes réponses.'
               : 'Choisis un praticien et envoie-lui le résumé de ton évaluation.'}
-          </Text>
+          </T>
           <View style={styles.statsRow}>
-            <StatChip icon="people-outline" label={`${doctors.length} praticiens`} />
+            <StatChip
+              icon="people-outline"
+              label={`${doctors.length} praticiens`}
+            />
             <StatChip
               icon="ellipse"
               label={`${availableNow} disponible${availableNow > 1 ? 's' : ''}`}
@@ -84,7 +88,7 @@ export default function DoctorsScreen() {
                 onPress={() => setFilter(item)}
                 style={[styles.chip, active && styles.chipActive]}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{item}</Text>
+                <T style={[styles.chipText, active && styles.chipTextActive]}>{item}</T>
                 <View style={[styles.chipCount, active && styles.chipCountActive]}>
                   <Text
                     style={[styles.chipCountText, active && styles.chipCountTextActive]}
@@ -105,7 +109,7 @@ export default function DoctorsScreen() {
           >
             <View style={styles.featuredBadge}>
               <Ionicons name="sparkles" size={11} color="#FFFFFF" />
-              <Text style={styles.featuredBadgeText}>Recommandé</Text>
+              <T style={styles.featuredBadgeText}>Recommandé</T>
             </View>
 
             <View style={styles.featuredBody}>
@@ -126,7 +130,7 @@ export default function DoctorsScreen() {
                 <View style={styles.featuredRating}>
                   <Ionicons name="star" size={11} color={colors.accent} />
                   <Text style={styles.ratingValue}>{featured.rating.toFixed(1)}</Text>
-                  <Text style={styles.ratingCount}>({featured.reviews} avis)</Text>
+                  <T style={styles.ratingCount}>{`(${featured.reviews} avis)`}</T>
                 </View>
               </View>
             </View>
@@ -143,7 +147,7 @@ export default function DoctorsScreen() {
                 </Text>
               </View>
               <View style={styles.ctaRow}>
-                <Text style={styles.ctaText}>Prendre rendez-vous</Text>
+                <T style={styles.ctaText}>Prendre rendez-vous</T>
                 <Ionicons name="arrow-forward" size={13} color={colors.primary} />
               </View>
             </View>
@@ -213,7 +217,7 @@ export default function DoctorsScreen() {
                       doctor.availableNow && styles.availabilityDotOn,
                     ]}
                   />
-                  <Text
+                  <T
                     style={[
                       styles.availabilityText,
                       doctor.availableNow && styles.availabilityTextOn,
@@ -221,7 +225,7 @@ export default function DoctorsScreen() {
                     numberOfLines={1}
                   >
                     {doctor.availability}
-                  </Text>
+                  </T>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={colors.muted} />
               </View>
@@ -233,17 +237,17 @@ export default function DoctorsScreen() {
         {list.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons name="search-outline" size={32} color={colors.muted} />
-            <Text style={styles.emptyTitle}>Aucun médecin trouvé</Text>
-            <Text style={styles.emptyText}>
+            <T style={styles.emptyTitle}>Aucun médecin trouvé</T>
+            <T style={styles.emptyText}>
               Essaie une autre spécialité ou change les filtres.
-            </Text>
+            </T>
           </View>
         ) : null}
 
-        <Text style={styles.note}>
+        <T style={styles.note}>
           Médecins de démonstration. Les profils réels seront vérifiés (ordre des médecins,
           diplôme) avant publication.
-        </Text>
+        </T>
       </View>
     </Master>
   );
@@ -267,9 +271,9 @@ function StatChip({
         size={12}
         color={highlight ? colors.calm : colors.inkSoft}
       />
-      <Text style={[styles.statChipText, highlight && styles.statChipTextHighlight]}>
+      <T style={[styles.statChipText, highlight && styles.statChipTextHighlight]}>
         {label}
-      </Text>
+      </T>
     </View>
   );
 }

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { T } from '@/components/ui/T';
 import {
   Animated,
   Easing,
@@ -45,14 +46,13 @@ export default function HomeScreen() {
   return (
     <Master>
       <View style={styles.container}>
-        <Text style={styles.greeting}>
-          {greeting()}
-          {firstName ? `, ${firstName}` : ''}
-        </Text>
-        <Text style={styles.headline}>Comment te sens-tu aujourd’hui ?</Text>
-        <Text style={styles.lede}>
+        <T style={styles.greeting}>
+          {`${greeting()}${firstName ? `, ${firstName}` : ''}`}
+        </T>
+        <T style={styles.headline}>Comment te sens-tu aujourd’hui ?</T>
+        <T style={styles.lede}>
           Quelques questions courtes pour t’orienter vers le bon soin.
-        </Text>
+        </T>
 
         {showContext ? (
           <Pressable
@@ -67,36 +67,36 @@ export default function HomeScreen() {
               size={18}
               color={result.level === 'urgence' ? colors.danger : colors.warning}
             />
-            <Text style={styles.contextText} numberOfLines={2}>
+            <T style={styles.contextText} numberOfLines={2}>
               {result.level === 'urgence'
                 ? 'Ton évaluation précédente indiquait une urgence. Reprends le parcours.'
                 : 'Ton évaluation suggère un avis médical. Reprends le parcours.'}
-            </Text>
+            </T>
             <Ionicons name="chevron-forward" size={16} color={colors.muted} />
           </Pressable>
         ) : null}
 
         <View style={[styles.heroGrid, isWide && styles.heroGridWide]}>
           <View style={[styles.hero, isWide && styles.heroWide]}>
-            <Text style={styles.heroEyebrow}>PRÉ-CONSULTATION</Text>
-            <Text style={styles.heroTitle}>Faire le point en 2 minutes</Text>
-            <Text style={styles.heroText}>
-              {questions.length} questions simples. Aucun compte requis pour commencer.
-            </Text>
+            <T style={styles.heroEyebrow}>PRÉ-CONSULTATION</T>
+            <T style={styles.heroTitle}>Faire le point en 2 minutes</T>
+            <T style={styles.heroText}>
+              {`${questions.length} questions simples. Aucun compte requis pour commencer.`}
+            </T>
 
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push('/triage')}
               style={({ pressed }) => [styles.heroCta, pressed && styles.heroCtaPressed]}
             >
-              <Text style={styles.heroCtaText}>Commencer l’évaluation</Text>
+              <T style={styles.heroCtaText}>Commencer l’évaluation</T>
               <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
             </Pressable>
 
-            <Text style={styles.heroNote}>
+            <T style={styles.heroNote}>
               Ce n’est pas un diagnostic. En cas de danger immédiat, va au centre de santé le
               plus proche.
-            </Text>
+            </T>
           </View>
 
           <View style={[styles.side, isWide && styles.sideWide]}>
@@ -121,7 +121,7 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>Comment ça marche</Text>
+        <T style={styles.sectionTitle}>Comment ça marche</T>
         <View style={styles.roadmapRow}>
           {STEPS.map((step, i) => (
             <Fragment key={step.n}>
@@ -131,9 +131,9 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        <Text style={styles.footnote}>
+        <T style={styles.footnote}>
           Prochainement : visio sécurisée, messagerie avec le médecin, ordonnance numérique.
-        </Text>
+        </T>
       </View>
     </Master>
   );
@@ -170,10 +170,10 @@ function QuickLink({
         />
       </View>
       <View style={styles.quickBody}>
-        <Text style={styles.quickLabel}>{label}</Text>
-        <Text style={[styles.quickSub, highlight && styles.quickSubHighlight]}>
+        <T style={styles.quickLabel}>{label}</T>
+        <T style={[styles.quickSub, highlight && styles.quickSubHighlight]}>
           {sub}
-        </Text>
+        </T>
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
@@ -199,7 +199,6 @@ function RoadmapStep({
 
   const delay = 300 + index * 400;
 
-  // Animation d'apparition (une seule fois)
   useEffect(() => {
     Animated.sequence([
       Animated.delay(delay),
@@ -226,7 +225,6 @@ function RoadmapStep({
     ]).start();
   }, []);
 
-  // Animation au hover (0 → 1 en entrée, 1 → 0 en sortie)
   useEffect(() => {
     Animated.timing(hoverProgress, {
       toValue: hovered ? 1 : 0,
@@ -255,7 +253,6 @@ function RoadmapStep({
         style={[styles.stepContent, { opacity, transform: [{ translateY }] }]}
       >
         <View style={styles.dotWrap}>
-          {/* Halo qui s'étend autour du dot au hover */}
           <Animated.View
             pointerEvents="none"
             style={[
@@ -263,9 +260,7 @@ function RoadmapStep({
               { opacity: hoverProgress, transform: [{ scale: haloScale }] },
             ]}
           />
-          {/* Scale d'apparition (ressort) → wrapper extérieur */}
           <Animated.View style={{ transform: [{ scale: dotScale }] }}>
-            {/* Scale de hover → wrapper intérieur */}
             <Animated.View
               style={[
                 styles.dot,
@@ -273,16 +268,16 @@ function RoadmapStep({
                 { transform: [{ scale: hoverScale }] },
               ]}
             >
-              <Text style={[styles.dotNum, hovered && styles.dotNumHovered]}>
+              <T style={[styles.dotNum, hovered && styles.dotNumHovered]}>
                 {step.n}
-              </Text>
+              </T>
             </Animated.View>
           </Animated.View>
         </View>
-        <Text style={[styles.stepTitle, hovered && styles.stepTitleHovered]}>
+        <T style={[styles.stepTitle, hovered && styles.stepTitleHovered]}>
           {step.title}
-        </Text>
-        <Text style={styles.stepText}>{step.text}</Text>
+        </T>
+        <T style={styles.stepText}>{step.text}</T>
       </Animated.View>
     </Pressable>
   );
@@ -337,7 +332,6 @@ const styles = StyleSheet.create({
     paddingTop: space.sm,
   },
 
-  /* ---- En-tête ---- */
   greeting: {
     ...font.small,
     color: colors.muted,
@@ -352,7 +346,6 @@ const styles = StyleSheet.create({
     marginBottom: space.xl,
   },
 
-  /* ---- Bandeau contextuel ---- */
   contextBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -366,11 +359,9 @@ const styles = StyleSheet.create({
   contextBannerUrgent: { backgroundColor: colors.dangerSoft },
   contextText: { ...font.small, flex: 1, color: colors.ink },
 
-  /* ---- Hero grid ---- */
   heroGrid: { gap: space.lg },
   heroGridWide: { flexDirection: 'row', alignItems: 'stretch', gap: space.lg },
 
-  /* ---- Hero ---- */
   hero: {
     borderRadius: radius.lg,
     padding: space.xl,
@@ -410,7 +401,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  /* ---- Side card ---- */
   side: {
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
@@ -459,7 +449,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Comfortaa_600SemiBold',
   },
 
-  /* ---- Roadmap ---- */
   sectionTitle: {
     ...font.h3,
     color: colors.ink,
@@ -470,7 +459,6 @@ const styles = StyleSheet.create({
   stepColumn: { flex: 1, alignItems: 'center' },
   stepContent: { alignItems: 'center' },
 
-  /* Conteneur du dot : accueille le halo en absolute */
   dotWrap: {
     width: 40,
     height: 40,
@@ -523,11 +511,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  /* ---- Connecteur (aligné sur dot 40) ---- */
   connectorWrap: {
     width: 32,
     height: 2,
-    marginTop: 19, // (40 - 2) / 2
+    marginTop: 19,
     justifyContent: 'center',
   },
   connectorLine: {
