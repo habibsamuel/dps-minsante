@@ -1,34 +1,35 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { Fragment, useEffect, useRef, useState } from 'react';
-import { T } from '@/components/ui/T';
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
+  Image,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
-} from 'react-native';
+} from "react-native";
 
-import { Master } from '@/components/layout';
-import type { IconName } from '@/lib/navigation';
-import { questions } from '@/lib/triage';
-import { useTriage } from '@/store';
-import { colors, font, radius, shadow, space } from '@/theme';
+import { Master } from "@/components/layout";
+import { T } from "@/components/ui/T";
+import type { IconName } from "@/lib/navigation";
+import { ARTICLES } from "@/lib/sante";
+import { questions } from "@/lib/triage";
+import { useTriage } from "@/store";
+import { colors, font, radius, shadow, space } from "@/theme";
 
 function greeting(): string {
   const hour = new Date().getHours();
-  if (hour < 12) return 'Bonjour';
-  if (hour < 18) return 'Bon après-midi';
-  return 'Bonsoir';
+  if (hour < 12) return "Bonjour";
+  if (hour < 18) return "Bon après-midi";
+  return "Bonsoir";
 }
 
 const STEPS = [
-  { n: '1', title: 'Tu réponds', text: 'Symptômes, durée, intensité.' },
-  { n: '2', title: 'On évalue', text: 'Vert, orange ou rouge.' },
-  { n: '3', title: 'Tu es orienté', text: 'Vers le bon médecin.' },
+  { n: "1", title: "Tu réponds", text: "Symptômes, durée, intensité." },
+  { n: "2", title: "On évalue", text: "Vert, orange ou rouge." },
+  { n: "3", title: "Tu es orienté", text: "Vers le bon médecin." },
 ] as const;
 
 const WIDE_MIN = 900;
@@ -38,16 +39,18 @@ export default function HomeScreen() {
   const { profile, history, result } = useTriage();
   const { width } = useWindowDimensions();
   const isWide = width >= WIDE_MIN;
-  const firstName = profile?.name?.trim().split(' ')[0] ?? '';
+  const firstName = profile?.name?.trim().split(" ")[0] ?? "";
 
-  const pendingCount = history.filter((h) => h.status === 'envoyee').length;
-  const showContext = !!result && result.level !== 'surveillance';
+  const pendingCount = history.filter((h) => h.status === "envoyee").length;
+  const showContext = !!result && result.level !== "surveillance";
+
+  const articles = ARTICLES.slice(0, 3);
 
   return (
     <Master>
       <View style={styles.container}>
         <T style={styles.greeting}>
-          {`${greeting()}${firstName ? `, ${firstName}` : ''}`}
+          {`${greeting()}${firstName ? `, ${firstName}` : ""}`}
         </T>
         <T style={styles.headline}>Comment te sens-tu aujourd’hui ?</T>
         <T style={styles.lede}>
@@ -56,26 +59,33 @@ export default function HomeScreen() {
 
         {showContext ? (
           <Pressable
-            onPress={() => router.push('/resultat')}
+            onPress={() => router.push("/resultat")}
             style={[
               styles.contextBanner,
-              result.level === 'urgence' && styles.contextBannerUrgent,
+              result.level === "urgence" && styles.contextBannerUrgent,
             ]}
           >
             <Ionicons
-              name={result.level === 'urgence' ? 'alert-circle' : 'information-circle'}
+              name={
+                result.level === "urgence"
+                  ? "alert-circle"
+                  : "information-circle"
+              }
               size={18}
-              color={result.level === 'urgence' ? colors.danger : colors.warning}
+              color={
+                result.level === "urgence" ? colors.danger : colors.warning
+              }
             />
             <T style={styles.contextText} numberOfLines={2}>
-              {result.level === 'urgence'
-                ? 'Ton évaluation précédente indiquait une urgence. Reprends le parcours.'
-                : 'Ton évaluation suggère un avis médical. Reprends le parcours.'}
+              {result.level === "urgence"
+                ? "Ton évaluation précédente indiquait une urgence. Reprends le parcours."
+                : "Ton évaluation suggère un avis médical. Reprends le parcours."}
             </T>
             <Ionicons name="chevron-forward" size={16} color={colors.muted} />
           </Pressable>
         ) : null}
 
+        {/* Hero */}
         <View style={[styles.heroGrid, isWide && styles.heroGridWide]}>
           <View style={[styles.hero, isWide && styles.heroWide]}>
             <T style={styles.heroEyebrow}>PRÉ-CONSULTATION</T>
@@ -86,41 +96,85 @@ export default function HomeScreen() {
 
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push('/triage')}
-              style={({ pressed }) => [styles.heroCta, pressed && styles.heroCtaPressed]}
+              onPress={() => router.push("/triage")}
+              style={({ pressed }) => [
+                styles.heroCta,
+                pressed && styles.heroCtaPressed,
+              ]}
             >
               <T style={styles.heroCtaText}>Commencer l’évaluation</T>
               <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
             </Pressable>
 
             <T style={styles.heroNote}>
-              Ce n’est pas un diagnostic. En cas de danger immédiat, va au centre de santé le
-              plus proche.
+              Ce n’est pas un diagnostic. En cas de danger immédiat, va au
+              centre de santé le plus proche.
             </T>
           </View>
 
+          {/* Liens rapides */}
           <View style={[styles.side, isWide && styles.sideWide]}>
+            <QuickLink
+              icon="people-outline"
+              label="Médecins"
+              sub="Trouver un praticien"
+              onPress={() => router.push("/medecins")}
+            />
+            <View style={styles.sideDivider} />
+            <QuickLink
+              icon="leaf-outline"
+              label="Éducation & Prévention"
+              sub="Articles, fiches pathologies"
+              onPress={() => router.push("/sante")}
+            />
+            <View style={styles.sideDivider} />
+            <QuickLink
+              icon="chatbubbles-outline"
+              label="Communauté"
+              sub="Échanger avec d’autres"
+              onPress={() => router.push("/communaute")}
+            />
+            <View style={styles.sideDivider} />
             <QuickLink
               icon="document-text-outline"
               label="Mes demandes"
               sub={
                 pendingCount > 0
                   ? `${pendingCount} en attente`
-                  : 'Suivre une consultation'
+                  : "Suivre une consultation"
               }
               highlight={pendingCount > 0}
-              onPress={() => router.push('/historique')}
-            />
-            <View style={styles.sideDivider} />
-            <QuickLink
-              icon="people-outline"
-              label="Médecins"
-              sub="Choisir un praticien"
-              onPress={() => router.push('/medecins')}
+              onPress={() => router.push("/historique")}
             />
           </View>
         </View>
 
+        {/* Aperçu santé */}
+        <View style={styles.sectionHeader}>
+          <T style={styles.sectionTitle}>À lire sur la santé</T>
+          <Pressable
+            onPress={() => router.push("/sante")}
+            style={({ pressed }) => [
+              styles.sectionLink,
+              pressed && { opacity: 0.7 },
+            ]}
+          >
+            <T style={styles.sectionLinkText}>Tout voir</T>
+            <Ionicons name="arrow-forward" size={13} color={colors.primary} />
+          </Pressable>
+        </View>
+
+        <View style={[styles.articles, isWide && styles.articlesWide]}>
+          {articles.map((a) => (
+            <ArticleMini
+              key={a.key}
+              article={a}
+              onPress={() => router.push("/sante")}
+            />
+          ))}
+        </View>
+
+        {/* Roadmap */}
         <T style={styles.sectionTitle}>Comment ça marche</T>
         <View style={styles.roadmapRow}>
           {STEPS.map((step, i) => (
@@ -132,7 +186,8 @@ export default function HomeScreen() {
         </View>
 
         <T style={styles.footnote}>
-          Prochainement : visio sécurisée, messagerie avec le médecin, ordonnance numérique.
+          Prochainement : visio sécurisée, messagerie avec le médecin,
+          ordonnance numérique.
         </T>
       </View>
     </Master>
@@ -160,7 +215,10 @@ function QuickLink({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.quickRow, pressed && styles.quickRowPressed]}
+      style={({ pressed }) => [
+        styles.quickRow,
+        pressed && styles.quickRowPressed,
+      ]}
     >
       <View style={[styles.quickIcon, highlight && styles.quickIconHighlight]}>
         <Ionicons
@@ -181,7 +239,40 @@ function QuickLink({
 }
 
 /* ------------------------------------------------------------------ */
-/*  Étape de roadmap — numéro + glow au hover                         */
+/*  Carte article compacte                                             */
+/* ------------------------------------------------------------------ */
+
+function ArticleMini({
+  article,
+  onPress,
+}: {
+  article: (typeof ARTICLES)[number];
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.articleCard,
+        pressed && { opacity: 0.92 },
+      ]}
+    >
+      <Image source={{ uri: article.cover }} style={styles.articleCover} />
+      <View style={styles.articleBody}>
+        <T style={styles.articleTitle} numberOfLines={2}>
+          {article.titre}
+        </T>
+        <T style={styles.articleExtrait} numberOfLines={2}>
+          {article.extrait}
+        </T>
+      </View>
+    </Pressable>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Étape de roadmap                                                   */
 /* ------------------------------------------------------------------ */
 
 function RoadmapStep({
@@ -283,10 +374,6 @@ function RoadmapStep({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Connecteur animé entre deux étapes                                */
-/* ------------------------------------------------------------------ */
-
 function RoadmapConnector({ index }: { index: number }) {
   const width = useRef(new Animated.Value(0)).current;
 
@@ -310,7 +397,7 @@ function RoadmapConnector({ index }: { index: number }) {
           {
             width: width.interpolate({
               inputRange: [0, 100],
-              outputRange: ['0%', '100%'],
+              outputRange: ["0%", "100%"],
             }),
           },
         ]}
@@ -325,9 +412,9 @@ function RoadmapConnector({ index }: { index: number }) {
 
 const styles = StyleSheet.create({
   container: {
-    width: '100%',
+    width: "100%",
     maxWidth: 1000,
-    alignSelf: 'center',
+    alignSelf: "center",
     paddingHorizontal: space.sm,
     paddingTop: space.sm,
   },
@@ -347,8 +434,8 @@ const styles = StyleSheet.create({
   },
 
   contextBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: space.sm,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
@@ -360,7 +447,7 @@ const styles = StyleSheet.create({
   contextText: { ...font.small, flex: 1, color: colors.ink },
 
   heroGrid: { gap: space.lg },
-  heroGridWide: { flexDirection: 'row', alignItems: 'stretch', gap: space.lg },
+  heroGridWide: { flexDirection: "row", alignItems: "stretch", gap: space.lg },
 
   hero: {
     borderRadius: radius.lg,
@@ -370,14 +457,14 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     ...shadow.soft,
   },
-  heroWide: { flex: 3, justifyContent: 'space-between' },
+  heroWide: { flex: 3, justifyContent: "space-between" },
   heroEyebrow: { ...font.label, color: colors.primary },
   heroTitle: { ...font.h2, color: colors.ink, marginTop: space.sm },
   heroText: { ...font.body, color: colors.inkSoft, marginTop: space.xs },
   heroCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 8,
     marginTop: space.lg,
     paddingVertical: 14,
@@ -386,9 +473,9 @@ const styles = StyleSheet.create({
   },
   heroCtaPressed: { opacity: 0.92 },
   heroCtaText: {
-    fontFamily: 'Comfortaa_700Bold',
+    fontFamily: "Comfortaa_700Bold",
     fontSize: 15,
-    color: '#FFFFFF',
+    color: "#FFFFFF",
   },
   heroNote: {
     ...font.small,
@@ -406,18 +493,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
-    overflow: 'hidden',
+    overflow: "hidden",
     ...shadow.soft,
   },
-  sideWide: { flex: 2, justifyContent: 'center' },
+  sideWide: { flex: 2, justifyContent: "center" },
   sideDivider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.line,
     marginLeft: 76,
   },
   quickRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: space.md,
     paddingVertical: space.lg,
     paddingHorizontal: space.lg,
@@ -427,14 +514,14 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: colors.sand,
   },
   quickIconHighlight: { backgroundColor: colors.accentSoft },
   quickBody: { flex: 1 },
   quickLabel: {
-    fontFamily: 'Comfortaa_700Bold',
+    fontFamily: "Comfortaa_700Bold",
     fontSize: 15,
     color: colors.ink,
   },
@@ -446,27 +533,73 @@ const styles = StyleSheet.create({
   },
   quickSubHighlight: {
     color: colors.accent,
-    fontFamily: 'Comfortaa_600SemiBold',
+    fontFamily: "Comfortaa_600SemiBold",
   },
 
+  /* Section articles */
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: space.xxxl,
+    marginBottom: space.lg,
+  },
   sectionTitle: {
     ...font.h3,
     color: colors.ink,
     marginTop: space.xxxl,
-    marginBottom: space.xl,
+    marginBottom: space.lg,
   },
-  roadmapRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  stepColumn: { flex: 1, alignItems: 'center' },
-  stepContent: { alignItems: 'center' },
+  sectionLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  sectionLinkText: {
+    fontFamily: "Comfortaa_700Bold",
+    fontSize: 12,
+    color: colors.primary,
+  },
+  articles: { gap: space.md },
+  articlesWide: { flexDirection: "row" },
+  articleCard: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    overflow: "hidden",
+    ...shadow.soft,
+  },
+  articleCover: { width: "100%", height: 130 },
+  articleBody: { padding: space.md },
+  articleTitle: {
+    fontFamily: "Comfortaa_700Bold",
+    fontSize: 14,
+    color: colors.ink,
+    lineHeight: 19,
+  },
+  articleExtrait: {
+    ...font.small,
+    fontSize: 12,
+    color: colors.inkSoft,
+    lineHeight: 17,
+    marginTop: 4,
+  },
+
+  /* Roadmap */
+  roadmapRow: { flexDirection: "row", alignItems: "flex-start" },
+  stepColumn: { flex: 1, alignItems: "center" },
+  stepContent: { alignItems: "center" },
 
   dotWrap: {
     width: 40,
     height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   halo: {
-    position: 'absolute',
+    position: "absolute",
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -477,8 +610,8 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 20,
     backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   dotHovered: {
     backgroundColor: colors.accent,
@@ -488,17 +621,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
     elevation: 6,
   },
-  dotNum: {
-    fontFamily: 'Comfortaa_700Bold',
-    fontSize: 16,
-    color: '#FFFFFF',
-  },
-  dotNumHovered: { color: '#FFFFFF' },
+  dotNum: { fontFamily: "Comfortaa_700Bold", fontSize: 16, color: "#FFFFFF" },
+  dotNumHovered: { color: "#FFFFFF" },
   stepTitle: {
-    fontFamily: 'Comfortaa_700Bold',
+    fontFamily: "Comfortaa_700Bold",
     fontSize: 14,
     color: colors.ink,
-    textAlign: 'center',
+    textAlign: "center",
     marginTop: space.md,
   },
   stepTitleHovered: { color: colors.accent },
@@ -506,7 +635,7 @@ const styles = StyleSheet.create({
     ...font.small,
     fontSize: 12,
     color: colors.inkSoft,
-    textAlign: 'center',
+    textAlign: "center",
     lineHeight: 17,
     marginTop: 4,
   },
@@ -515,13 +644,9 @@ const styles = StyleSheet.create({
     width: 32,
     height: 2,
     marginTop: 19,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
-  connectorLine: {
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: colors.line,
-  },
+  connectorLine: { height: 2, borderRadius: 1, backgroundColor: colors.line },
 
   footnote: {
     ...font.small,

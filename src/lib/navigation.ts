@@ -37,11 +37,11 @@ export type MenuItem = {
   /** Si absent : visible par tous. */
   roles?: Role[];
 };
-
 export const MENU_ITEMS: MenuItem[] = [
   { key: 'home', label: 'Accueil', icon: 'home', href: '/' },
   { key: 'triage', label: 'Évaluation', icon: 'pulse', href: '/triage' },
   { key: 'doctors', label: 'Médecins', icon: 'people', href: '/medecins' },
+  { key: 'sante', label: 'Éducation & Prévention', icon: 'leaf', href: '/sante' },
   { key: 'community', label: 'Communauté', icon: 'chatbubbles', href: '/communaute' },
   {
     key: 'pro',
@@ -50,7 +50,6 @@ export const MENU_ITEMS: MenuItem[] = [
     href: '/espace-medecin',
     roles: ['medecin'],
   },
-
   // 'profile' est retiré du menu : accessible via le bouton compte rond (header)
   // et via le lien "Mon profil" du footer.
   // 'historique' est retiré du menu : accessible via le footer et depuis la page profil.

@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import type { Href } from "expo-router";
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { T } from '@/components/ui/T';
 import {
   Animated,
   Easing,
@@ -20,6 +19,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { T } from "@/components/ui/T";
 import {
   LANGUAGES,
   useLanguage,
@@ -61,19 +61,16 @@ function useNav() {
   const pathname = usePathname();
   const { profile, signOut } = useTriage();
 
-  // 'profile' n'est plus dans MENU_ITEMS. 'home' est masqué côté desktop (le logo y ramène).
   const items = MENU_ITEMS.filter(
     (item) => !item.roles || (profile && item.roles.includes(profile.role)),
   );
 
-  // Bouton principal : inscription si déconnecté.
   const cta: { label: string; icon: IconName; href: Href } = !profile
     ? { label: "Créer mon compte", icon: "person-add", href: ROUTES.register }
     : profile.role === "medecin"
       ? { label: "Espace médecin", icon: "medkit", href: "/espace-medecin" }
       : { label: "Nouvelle évaluation", icon: "pulse", href: "/triage" };
 
-  // Bouton rond : connexion si déconnecté, profil sinon.
   const account: { label: string; icon: IconName; href: Href } = profile
     ? { label: "Mon profil", icon: "person", href: "/profil" }
     : { label: "Se connecter", icon: "log-in-outline", href: ROUTES.login };
@@ -185,7 +182,6 @@ function useRotation(on: boolean) {
   });
 }
 
-/** Fade doux du fond au survol : aucun bord, juste un tint léger. */
 function useHoverTint(on: boolean) {
   const [value] = useState(() => new Animated.Value(on ? 1 : 0));
   useEffect(() => {
@@ -295,7 +291,7 @@ function LangTrigger({
       }}
     >
       <Ionicons name="globe-outline" size={18} color={GREEN} />
-      <T style={styles.langCode}>{code.toUpperCase()}</T>
+      <Text style={styles.langCode}>{code.toUpperCase()}</Text>
       {compact ? null : (
         <Animated.View style={{ transform: [{ rotate }] }}>
           <Ionicons name="chevron-down" size={12} color={GREEN} />
@@ -326,16 +322,16 @@ function LangItem({
       style={[styles.langItem, (hovered || active) && styles.langItemOn]}
     >
       <View style={[styles.langBadge, active && styles.langBadgeOn]}>
-        <T style={[styles.langBadgeText, active && styles.langBadgeTextOn]}>
+        <Text style={[styles.langBadgeText, active && styles.langBadgeTextOn]}>
           {lang.code.toUpperCase()}
-        </T>
+        </Text>
       </View>
-      <T
+      <Text
         style={[styles.langName, active && styles.langNameOn]}
         numberOfLines={1}
       >
         {lang.nom}
-      </T>
+      </Text>
       {active ? <Ionicons name="checkmark" size={16} color={GREEN} /> : null}
     </Pressable>
   );
@@ -377,7 +373,6 @@ function DeskLang() {
 
   return (
     <View style={styles.langWrap}>
-      {/* Clic en dehors = fermeture (remplace le survol) */}
       {open ? (
         <Pressable
           accessible={false}
@@ -408,24 +403,22 @@ function DeskLang() {
     </View>
   );
 }
+
 /* ------------------------------------------------------------------ */
-/*  DESKTOP : logo | liens | actions (space-between)                   */
+/*  DESKTOP                                                            */
 /* ------------------------------------------------------------------ */
 
 function DesktopMenu({ nav }: { nav: Nav }) {
   const { items, cta, account, isActive, go } = nav;
   const [openKey, setOpenKey] = useState<string | null>(null);
 
-  // Pas de lien « Accueil » ici : le logo ramène à l'accueil.
   const links = items.filter((item) => item.key !== "home");
 
   return (
     <BarShell>
       <View style={styles.deskRow}>
-        {/* 1 : Logo à gauche */}
         <Logo size={100} />
 
-        {/* 2 : Liens au centre */}
         <View style={styles.deskLinks}>
           {links.map((item) =>
             item.children?.length ? (
@@ -453,7 +446,6 @@ function DesktopMenu({ nav }: { nav: Nav }) {
           )}
         </View>
 
-        {/* 3 : Actions à droite */}
         <View style={styles.deskActions}>
           <DeskLang />
           <AccountButton
@@ -528,7 +520,6 @@ function DeskGroup({
   const color = on ? GREEN_DARK : GREEN;
 
   return (
-    // Le survol du déclencheur ET du panneau garde le sous-menu ouvert.
     <Pressable
       accessible={false}
       onHoverIn={onOpen}
@@ -1034,7 +1025,7 @@ const styles = StyleSheet.create({
   deskLinks: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 108,
+    gap: 10,
   },
   deskActions: {
     flexDirection: "row",
@@ -1044,7 +1035,6 @@ const styles = StyleSheet.create({
   },
   group: { position: "relative", zIndex: 40 },
 
-  /* ---- Lien de nav : tint doux sans bordure ---- */
   deskLinkWrap: {
     flexDirection: "row",
     alignItems: "center",
