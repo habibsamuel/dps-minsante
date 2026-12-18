@@ -28,6 +28,13 @@ export const ADMIN_ITEMS: AdminItem[] = [
     href: '/admin/articles',
   },
   {
+    key: 'admin-events',
+    label: 'Événements',
+    hint: 'Publier et gérer les événements DPS',
+    icon: 'calendar',
+    href: '/admin/events',
+  },
+  {
     key: 'admin-stats',
     label: 'Statistiques',
     hint: 'Vue d’ensemble de la plateforme',

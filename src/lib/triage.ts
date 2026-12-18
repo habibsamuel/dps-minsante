@@ -1,7 +1,9 @@
 /**
- * Moteur de pré-consultation (triage).
- * Règle : d'abord un questionnaire court, puis orientation vers un médecin
- * uniquement si les réponses le justifient. Aucun diagnostic n'est posé ici.
+ * Moteur d’orientation (pré-consultation).
+ * Principe : on demande d’abord le profil (âge, sexe, langue, confort),
+ * puis une thématique, puis 3 questions propres à la catégorie.
+ * Le résultat propose une orientation (médecin, communauté, surveillance, urgence)
+ * sans poser de diagnostic.
  */
 
 export type AnswerValue = string | string[];
@@ -22,20 +24,361 @@ export type Question = {
   optional?: boolean;
 };
 
-export const questions: Question[] = [
+/* ------------------------------------------------------------------ */
+/*  Catégories                                                         */
+/* ------------------------------------------------------------------ */
+
+export type CategorieId =
+  | 'paludisme'
+  | 'respiratoire'
+  | 'digestif'
+  | 'douleurs'
+  | 'grossesse'
+  | 'enfant'
+  | 'chronique'
+  | 'autre';
+
+export type Categorie = {
+  id: CategorieId;
+  label: string;
+  description: string;
+  icon: string;
+  questions: Question[];
+};
+
+const CATEGORIES: Categorie[] = [
   {
-    id: 'pour_qui',
-    title: 'Pour qui est cette évaluation ?',
-    type: 'single',
-    options: [
-      { value: 'moi', label: 'Pour moi' },
-      { value: 'enfant', label: 'Pour mon enfant', sub: 'Moins de 12 ans' },
-      { value: 'autre', label: 'Pour une autre personne' },
+    id: 'paludisme',
+    label: 'Paludisme / fièvre',
+    description: 'Fièvre, frissons, maux de tête',
+    icon: 'bug-outline',
+    questions: [
+      {
+        id: 'palu_fievre',
+        title: 'Avez-vous de la fièvre en ce moment ?',
+        type: 'single',
+        options: [
+          { value: 'oui', label: 'Oui' },
+          { value: 'non', label: 'Non' },
+          { value: 'sais_pas', label: 'Je ne sais pas' },
+        ],
+      },
+      {
+        id: 'palu_fievre_duree',
+        title: 'Depuis combien de temps avez-vous de la fièvre ?',
+        type: 'single',
+        options: [
+          { value: 'moins24', label: "Moins d'un jour" },
+          { value: '2_3j', label: '2 à 3 jours' },
+          { value: 'plus3j', label: 'Plus de 3 jours' },
+        ],
+      },
+      {
+        id: 'palu_signes',
+        title: 'Avez-vous un de ces signes ?',
+        hint: 'Vous pouvez en choisir plusieurs, ou aucun.',
+        type: 'multi',
+        optional: true,
+        options: [
+          { value: 'frissons', label: 'Frissons' },
+          { value: 'tete', label: 'Maux de tête' },
+          { value: 'courbatures', label: 'Courbatures' },
+          { value: 'nausees', label: 'Nausées ou vomissements' },
+        ],
+      },
     ],
   },
   {
-    id: 'age',
-    title: 'Quel âge ?',
+    id: 'respiratoire',
+    label: 'Toux / respiration',
+    description: 'Toux, rhume, gorge, essoufflement',
+    icon: 'cloud-outline',
+    questions: [
+      {
+        id: 'resp_toux',
+        title: 'Avez-vous une toux ?',
+        type: 'single',
+        options: [
+          { value: 'seche', label: 'Toux sèche' },
+          { value: 'grasse', label: 'Toux grasse' },
+          { value: 'non', label: 'Pas de toux' },
+        ],
+      },
+      {
+        id: 'resp_duree',
+        title: 'Depuis combien de temps ?',
+        type: 'single',
+        options: [
+          { value: 'moins3j', label: 'Moins de 3 jours' },
+          { value: '3_7j', label: '3 à 7 jours' },
+          { value: 'plus7j', label: 'Plus d’une semaine' },
+        ],
+      },
+      {
+        id: 'resp_alerte',
+        title: 'Avez-vous un de ces signes ?',
+        type: 'multi',
+        optional: true,
+        options: [
+          { value: 'essoufflement', label: 'Essoufflement inhabituel' },
+          { value: 'thorax', label: 'Douleur dans la poitrine' },
+          { value: 'fievre', label: 'Fièvre associée' },
+          { value: 'sang', label: 'Crachats de sang' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'digestif',
+    label: 'Diarrhée / vomissements',
+    description: 'Selles liquides, vomissements, maux de ventre',
+    icon: 'water-outline',
+    questions: [
+      {
+        id: 'dig_symptome',
+        title: 'Quel est le symptôme principal ?',
+        type: 'single',
+        options: [
+          { value: 'diarrhee', label: 'Diarrhée' },
+          { value: 'vomissements', label: 'Vomissements' },
+          { value: 'les_deux', label: 'Les deux' },
+        ],
+      },
+      {
+        id: 'dig_duree',
+        title: 'Depuis combien de temps ?',
+        type: 'single',
+        options: [
+          { value: 'moins24', label: "Moins d'un jour" },
+          { value: '2_3j', label: '2 à 3 jours' },
+          { value: 'plus3j', label: 'Plus de 3 jours' },
+        ],
+      },
+      {
+        id: 'dig_alerte',
+        title: 'Avez-vous un de ces signes ?',
+        type: 'multi',
+        optional: true,
+        options: [
+          { value: 'boire', label: 'Impossible de boire' },
+          { value: 'sang', label: 'Du sang dans les selles' },
+          { value: 'yeux_creux', label: 'Yeux creux, bouche sèche' },
+          { value: 'fievre', label: 'Fièvre élevée' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'douleurs',
+    label: 'Douleurs',
+    description: 'Tête, ventre, poitrine, articulations',
+    icon: 'bandage-outline',
+    questions: [
+      {
+        id: 'douleur_zone',
+        title: 'Où avez-vous mal ?',
+        type: 'single',
+        options: [
+          { value: 'tete', label: 'Tête' },
+          { value: 'ventre', label: 'Ventre' },
+          { value: 'thorax', label: 'Poitrine' },
+          { value: 'articulations', label: 'Articulations' },
+        ],
+      },
+      {
+        id: 'douleur_intensite',
+        title: 'La douleur est-elle…',
+        type: 'single',
+        options: [
+          { value: 'leger', label: 'Légère' },
+          { value: 'moderee', label: 'Modérée' },
+          { value: 'forte', label: 'Forte' },
+        ],
+      },
+      {
+        id: 'douleur_duree',
+        title: 'Depuis combien de temps ?',
+        type: 'single',
+        options: [
+          { value: 'moins24', label: "Moins d'un jour" },
+          { value: '2_3j', label: '2 à 3 jours' },
+          { value: 'plus3j', label: 'Plus de 3 jours' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'grossesse',
+    label: 'Grossesse',
+    description: 'Suivi, nausées, signes inhabituels',
+    icon: 'heart-outline',
+    questions: [
+      {
+        id: 'grossesse_terme',
+        title: 'À quel stade de votre grossesse êtes-vous ?',
+        type: 'single',
+        options: [
+          { value: '1er', label: '1er trimestre (0–3 mois)' },
+          { value: '2e', label: '2e trimestre (4–6 mois)' },
+          { value: '3e', label: '3e trimestre (7–9 mois)' },
+        ],
+      },
+      {
+        id: 'grossesse_signes',
+        title: 'Avez-vous un de ces signes ?',
+        type: 'multi',
+        optional: true,
+        options: [
+          { value: 'saignement', label: 'Saignement' },
+          { value: 'douleurs', label: 'Douleurs fortes au ventre' },
+          { value: 'fievre', label: 'Fièvre' },
+          { value: 'maux_tete', label: 'Maux de tête importants' },
+        ],
+      },
+      {
+        id: 'grossesse_suivi',
+        title: 'Avez-vous un suivi de grossesse ?',
+        type: 'single',
+        options: [
+          { value: 'oui', label: 'Oui, je consulte régulièrement' },
+          { value: 'non', label: 'Non, pas encore' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'enfant',
+    label: 'Enfant',
+    description: 'Fièvre, diarrhée, toux, vaccination',
+    icon: 'happy-outline',
+    questions: [
+      {
+        id: 'enfant_age',
+        title: 'Quel âge a l’enfant ?',
+        type: 'single',
+        options: [
+          { value: 'moins3mois', label: 'Moins de 3 mois' },
+          { value: '3_24mois', label: '3 à 24 mois' },
+          { value: '2_5ans', label: '2 à 5 ans' },
+          { value: 'plus5ans', label: 'Plus de 5 ans' },
+        ],
+      },
+      {
+        id: 'enfant_symptome',
+        title: 'Quel est le problème principal ?',
+        type: 'single',
+        options: [
+          { value: 'fievre', label: 'Fièvre' },
+          { value: 'diarrhee', label: 'Diarrhée ou vomissements' },
+          { value: 'toux', label: 'Toux ou difficulté à respirer' },
+          { value: 'autre', label: 'Autre chose' },
+        ],
+      },
+      {
+        id: 'enfant_alerte',
+        title: 'Avez-vous un de ces signes ?',
+        type: 'multi',
+        optional: true,
+        options: [
+          { value: 'boire', label: 'Refuse de boire' },
+          { value: 'somnolence', label: 'Très somnolent' },
+          { value: 'convulsions', label: 'Convulsions' },
+          { value: 'respirer', label: 'Difficulté à respirer' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'chronique',
+    label: 'Maladie chronique',
+    description: 'Diabète, hypertension, asthme',
+    icon: 'pulse-outline',
+    questions: [
+      {
+        id: 'chronique_type',
+        title: 'Quelle maladie chronique ?',
+        type: 'single',
+        options: [
+          { value: 'diabete', label: 'Diabète' },
+          { value: 'hypertension', label: 'Hypertension' },
+          { value: 'asthme', label: 'Asthme' },
+          { value: 'autre', label: 'Autre' },
+        ],
+      },
+      {
+        id: 'chronique_controle',
+        title: 'Votre maladie est-elle contrôlée ?',
+        type: 'single',
+        options: [
+          { value: 'oui', label: 'Oui, bien contrôlée' },
+          { value: 'non', label: 'Non, pas bien contrôlée' },
+          { value: 'sais_pas', label: 'Je ne sais pas' },
+        ],
+      },
+      {
+        id: 'chronique_signes',
+        title: 'Avez-vous un signe inhabituel ?',
+        type: 'multi',
+        optional: true,
+        options: [
+          { value: 'malaise', label: 'Malaise général' },
+          { value: 'essoufflement', label: 'Essoufflement' },
+          { value: 'douleurs', label: 'Douleurs dans la poitrine' },
+          { value: 'oedemes', label: 'Jambes gonflées' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'autre',
+    label: 'Autre',
+    description: 'Un autre sujet de santé',
+    icon: 'help-circle-outline',
+    questions: [
+      {
+        id: 'autre_sujet',
+        title: 'Que souhaitez-vous aborder ?',
+        type: 'single',
+        options: [
+          { value: 'peau', label: 'Peau' },
+          { value: 'fatigue', label: 'Fatigue' },
+          { value: 'sommeil', label: 'Sommeil' },
+          { value: 'stress', label: 'Stress ou moral' },
+          { value: 'autre', label: 'Autre chose' },
+        ],
+      },
+      {
+        id: 'autre_duree',
+        title: 'Depuis combien de temps ?',
+        type: 'single',
+        options: [
+          { value: 'moins1sem', label: 'Moins d’une semaine' },
+          { value: 'plus1sem', label: 'Plus d’une semaine' },
+        ],
+      },
+      {
+        id: 'autre_intensite',
+        title: 'Est-ce que cela gêne votre quotidien ?',
+        type: 'single',
+        options: [
+          { value: 'leger', label: 'Légèrement' },
+          { value: 'modere', label: 'Modérément' },
+          { value: 'fort', label: 'Fortement' },
+        ],
+      },
+    ],
+  },
+];
+
+/* ------------------------------------------------------------------ */
+/*  Questions préalables (profil)                                      */
+/* ------------------------------------------------------------------ */
+
+export const PRE_QUESTIONS: Question[] = [
+  {
+    id: 'pre_age',
+    title: 'Quelle est votre tranche d’âge ?',
+    hint: 'Cela nous aide à adapter les conseils.',
     type: 'single',
     options: [
       { value: 'moins5', label: 'Moins de 5 ans' },
@@ -46,9 +389,9 @@ export const questions: Question[] = [
     ],
   },
   {
-    id: 'sexe',
-    title: 'Sexe',
-    hint: 'Utile pour adapter les questions de santé.',
+    id: 'pre_sexe',
+    title: 'Quel est votre sexe ?',
+    hint: 'Utile pour certaines questions de santé.',
     type: 'single',
     options: [
       { value: 'femme', label: 'Femme' },
@@ -56,88 +399,73 @@ export const questions: Question[] = [
     ],
   },
   {
-    id: 'symptome',
-    title: 'Quel est le problème principal ?',
+    id: 'pre_langue',
+    title: 'Dans quelle langue préférez-vous être orienté(e) ?',
+    hint: 'La langue choisie ici nous aide à personnaliser l’accueil.',
     type: 'single',
     options: [
-      { value: 'fievre', label: 'Fièvre' },
-      { value: 'toux', label: 'Toux, rhume, gorge' },
-      { value: 'tete', label: 'Maux de tête' },
-      { value: 'ventre', label: 'Douleur au ventre' },
-      { value: 'diarrhee', label: 'Diarrhée ou vomissements' },
-      { value: 'thorax', label: 'Douleur dans la poitrine' },
-      { value: 'peau', label: 'Éruption ou problème de peau' },
-      { value: 'fatigue', label: 'Fatigue générale' },
-      { value: 'autre', label: 'Autre chose' },
+      { value: 'fr', label: 'Français' },
+      { value: 'en', label: 'English' },
+      { value: 'ff', label: 'Fulfulde' },
+      { value: 'ha', label: 'Hausa' },
+      { value: 'ln', label: 'Lingála' },
+      { value: 'ee', label: 'Eʋegbe' },
+      { value: 'bm', label: 'Bamanankan' },
+      { value: 'yo', label: 'Yorùbá' },
     ],
   },
   {
-    id: 'duree',
-    title: 'Depuis combien de temps ?',
+    id: 'pre_confort',
+    title: 'Êtes-vous à l’aise avec le français ou l’anglais ?',
+    hint: 'Nous adaptons les explications en conséquence.',
     type: 'single',
     options: [
-      { value: 'moins24', label: "Moins d'un jour" },
-      { value: '2_3j', label: '2 à 3 jours' },
-      { value: '4_7j', label: '4 à 7 jours' },
-      { value: 'plus1sem', label: 'Plus d’une semaine' },
-      { value: 'plus1mois', label: 'Plus d’un mois' },
-    ],
-  },
-  {
-    id: 'intensite',
-    title: "C'est gênant à quel point ?",
-    type: 'single',
-    options: [
-      { value: 'leger', label: 'Léger', sub: 'Je vis normalement' },
-      { value: 'modere', label: 'Modéré', sub: 'Ça me ralentit' },
-      { value: 'fort', label: 'Fort', sub: 'Je dois rester au lit' },
-      { value: 'extreme', label: 'Très fort', sub: 'Je ne tiens plus debout' },
-    ],
-  },
-  {
-    id: 'fievre',
-    title: 'As-tu de la fièvre mesurée ?',
-    type: 'single',
-    options: [
-      { value: 'non', label: 'Non ou je ne sais pas' },
-      { value: '38_39', label: 'Entre 38 et 39 °C' },
-      { value: 'plus39', label: 'Plus de 39 °C' },
-    ],
-  },
-  {
-    id: 'alertes',
-    title: 'Un de ces signes est-il présent ?',
-    hint: 'Tu peux en choisir plusieurs, ou aucun.',
-    type: 'multi',
-    optional: true,
-    options: [
-      { value: 'respirer', label: 'Difficulté à respirer' },
-      { value: 'thorax', label: 'Douleur forte dans la poitrine' },
-      { value: 'conscience', label: 'Perte de connaissance ou grande somnolence' },
-      { value: 'convulsions', label: 'Convulsions' },
-      { value: 'nuque', label: 'Nuque raide, lumière insupportable' },
-      { value: 'sang', label: 'Du sang dans les vomissements ou les selles' },
-      { value: 'boire', label: 'Impossible de boire ou de garder les liquides' },
-      { value: 'grossesse', label: 'Grossesse en cours' },
-      { value: 'nourrisson', label: 'Bébé de moins de 3 mois' },
-    ],
-  },
-  {
-    id: 'antecedents',
-    title: 'Un antécédent connu ?',
-    hint: 'Cela aide le médecin à mieux te lire.',
-    type: 'multi',
-    optional: true,
-    options: [
-      { value: 'palu', label: 'Paludisme récent' },
-      { value: 'diabete', label: 'Diabète' },
-      { value: 'hypertension', label: 'Hypertension' },
-      { value: 'asthme', label: 'Asthme' },
-      { value: 'immuno', label: 'Immunité fragile (VIH, chimiothérapie…)' },
-      { value: 'aucun', label: 'Aucun de ces cas' },
+      { value: 'tres', label: 'Très à l’aise' },
+      { value: 'un_peu', label: 'Un peu' },
+      { value: 'pas', label: 'Pas du tout' },
     ],
   },
 ];
+
+/* ------------------------------------------------------------------ */
+/*  Parcours                                                           */
+/* ------------------------------------------------------------------ */
+
+export const CATEGORIES_LIST: Categorie[] = CATEGORIES;
+
+export function categorieById(id: CategorieId): Categorie | undefined {
+  return CATEGORIES.find((c) => c.id === id);
+}
+
+export const questionCategorie: Question = {
+  id: 'categorie',
+  title: 'Quel est le sujet de votre évaluation ?',
+  hint: 'Choisissez la thématique qui correspond le mieux à votre situation.',
+  type: 'single',
+  options: CATEGORIES.map((c) => ({
+    value: c.id,
+    label: c.label,
+    sub: c.description,
+  })),
+};
+
+export function questionsForCategorie(id: CategorieId): Question[] {
+  const c = categorieById(id);
+  return c ? c.questions : [];
+}
+
+/**
+ * Export de compatibilité (pour index.tsx qui affiche `questions.length`).
+ */
+export const questions: Question[] = [
+  ...PRE_QUESTIONS,
+  questionCategorie,
+  ...CATEGORIES[0].questions,
+];
+
+/* ------------------------------------------------------------------ */
+/*  Résultat d’orientation                                             */
+/* ------------------------------------------------------------------ */
 
 export type Level = 'urgence' | 'consultation' | 'surveillance';
 
@@ -149,122 +477,88 @@ export type TriageResult = {
   title: string;
   summary: string;
   advice: string[];
+  categorie: CategorieId;
 };
 
-const SYMPTOM_WEIGHT: Record<string, number> = {
-  fievre: 1,
-  toux: 0,
-  tete: 1,
-  ventre: 1,
-  diarrhee: 1,
-  thorax: 3,
-  peau: 0,
-  fatigue: 1,
-  autre: 0,
-};
-
-const DURATION_WEIGHT: Record<string, number> = {
-  moins24: 0,
-  '2_3j': 0,
-  '4_7j': 1,
-  plus1sem: 2,
-  plus1mois: 2,
-};
-
-const INTENSITY_WEIGHT: Record<string, number> = {
-  leger: 0,
-  modere: 1,
-  fort: 2,
-  extreme: 3,
-};
-
-const FEVER_WEIGHT: Record<string, number> = {
-  non: 0,
-  '38_39': 1,
-  plus39: 2,
-};
-
-const HISTORY_WEIGHT = 1;
-const MAX_HISTORY_SCORE = 2;
-
-const SYMPTOM_ADVICE: Record<string, string[]> = {
-  fievre: [
-    'Bois régulièrement de l’eau, même sans soif.',
-    'Repose-toi et évite le soleil direct.',
-    'Surveille la température matin et soir.',
-  ],
-  toux: [
-    'Bois des boissons tièdes, évite la fumée et la poussière.',
-    'Aère la pièce et dors la tête un peu surélevée.',
-  ],
-  tete: [
-    'Repose-toi dans un endroit calme et sombre.',
-    'Bois de l’eau : la déshydratation aggrave les maux de tête.',
-  ],
-  ventre: [
-    'Mange léger, évite les plats gras ou très épicés.',
-    'Note si la douleur se déplace ou s’accentue.',
-  ],
-  diarrhee: [
-    'Réhydrate-toi : eau et sels de réhydratation (SRO) si disponibles.',
-    'Mange riz, banane, bouillie. Évite le lait et le gras.',
-  ],
-  thorax: ['Évite tout effort physique en attendant un avis médical.'],
-  peau: ['Ne gratte pas et ne perce pas les lésions.', 'Garde la zone propre et sèche.'],
-  fatigue: [
-    'Dors suffisamment et mange à heures régulières.',
-    'Note depuis quand la fatigue est apparue.',
-  ],
-  autre: ['Note précisément ce qui a changé et depuis quand.'],
-};
-
-const RED_FLAG_LABELS: Record<string, string> = {
+const RED_FLAGS: Record<string, string> = {
+  boire: 'Impossible de boire ou de garder les liquides',
+  sang: 'Du sang dans les selles ou les vomissements',
+  thorax: 'Douleur dans la poitrine',
   respirer: 'Difficulté à respirer',
-  thorax: 'Douleur forte dans la poitrine',
-  conscience: 'Trouble de la conscience',
+  conscience: 'Perte de connaissance ou somnolence inhabituelle',
   convulsions: 'Convulsions',
-  nuque: 'Raideur de la nuque',
-  sang: 'Saignement digestif',
-  boire: 'Impossible de boire',
-  grossesse: 'Grossesse en cours',
-  nourrisson: 'Nourrisson de moins de 3 mois',
+  saignement: 'Saignement pendant la grossesse',
+  yeux_creux: 'Yeux creux, bouche sèche',
+  somnolence: 'Très somnolent',
+  oedemes: 'Jambes gonflées',
 };
 
 export function evaluate(answers: Answers): TriageResult {
-  const symptom = typeof answers.symptome === 'string' ? answers.symptome : 'autre';
-  const duration = typeof answers.duree === 'string' ? answers.duree : 'moins24';
-  const intensity = typeof answers.intensite === 'string' ? answers.intensite : 'leger';
-  const fever = typeof answers.fievre === 'string' ? answers.fievre : 'non';
-  const age = typeof answers.age === 'string' ? answers.age : '18_39';
-  const alerts = Array.isArray(answers.alertes) ? answers.alertes : [];
-  const history = Array.isArray(answers.antecedents)
-    ? answers.antecedents.filter((h) => h !== 'aucun')
-    : [];
+  const categorie = (
+    typeof answers.categorie === 'string' ? answers.categorie : 'autre'
+  ) as CategorieId;
 
-  const redFlags = alerts
-    .filter((a) => a in RED_FLAG_LABELS)
-    .map((a) => RED_FLAG_LABELS[a]);
+  const cat = categorieById(categorie) ?? CATEGORIES[CATEGORIES.length - 1];
 
-  let score = SYMPTOM_WEIGHT[symptom] ?? 0;
-  score += DURATION_WEIGHT[duration] ?? 0;
-  score += INTENSITY_WEIGHT[intensity] ?? 0;
-  score += FEVER_WEIGHT[fever] ?? 0;
-  score += Math.min(history.length * HISTORY_WEIGHT, MAX_HISTORY_SCORE);
-  if (age === 'moins5' || age === '65plus') score += 1;
+  // 1. Red flags
+  const redFlags: string[] = [];
+  for (const q of cat.questions) {
+    const val = answers[q.id];
+    const values = Array.isArray(val) ? val : val ? [val] : [];
+    for (const v of values) {
+      if (v in RED_FLAGS && !redFlags.includes(RED_FLAGS[v])) {
+        redFlags.push(RED_FLAGS[v]);
+      }
+    }
+  }
+
+  // 2. Score simple
+  let score = 0;
+  for (const q of cat.questions) {
+    const val = answers[q.id];
+    const values = Array.isArray(val) ? val : val ? [val] : [];
+    for (const v of values) {
+      if (
+        v === 'forte' ||
+        v === 'plus3j' ||
+        v === 'plus1sem' ||
+        v === 'fort' ||
+        v === 'plus7j'
+      ) {
+        score += 2;
+      } else if (
+        v === 'moderee' ||
+        v === '2_3j' ||
+        v === '3_7j' ||
+        v === 'modere'
+      ) {
+        score += 1;
+      }
+    }
+  }
 
   const reasons: string[] = [];
-  if (intensity === 'extreme') reasons.push('Une gêne très forte au quotidien');
-  else if (intensity === 'fort') reasons.push('Une gêne importante au quotidien');
-  if (duration === 'plus1sem' || duration === 'plus1mois') {
-    reasons.push('Des symptômes qui durent depuis plus d’une semaine');
+
+  if (categorie === 'paludisme' && answers.palu_fievre_duree === 'plus3j') {
+    reasons.push('Fièvre qui dure depuis plus de 3 jours');
   }
-  if (fever === 'plus39') reasons.push('Une fièvre élevée (plus de 39 °C)');
-  if (history.length > 0) reasons.push('Des antécédents qui demandent un avis médical');
-  if (age === 'moins5' || age === '65plus') {
-    reasons.push('Un âge qui demande plus de prudence');
+  if (categorie === 'respiratoire' && answers.resp_duree === 'plus7j') {
+    reasons.push('Toux qui dure depuis plus d’une semaine');
+  }
+  if (categorie === 'digestif' && answers.dig_duree === 'plus3j') {
+    reasons.push('Diarrhée ou vomissements depuis plus de 3 jours');
+  }
+  if (categorie === 'grossesse' && answers.grossesse_suivi === 'non') {
+    reasons.push('Pas encore de suivi de grossesse');
+  }
+  if (categorie === 'enfant' && answers.enfant_age === 'moins3mois') {
+    reasons.push('Enfant de moins de 3 mois');
+  }
+  if (categorie === 'chronique' && answers.chronique_controle === 'non') {
+    reasons.push('Maladie chronique non contrôlée');
   }
 
-  const advice = [...(SYMPTOM_ADVICE[symptom] ?? [])];
+  const advice: string[] = [];
 
   if (redFlags.length > 0) {
     return {
@@ -272,34 +566,57 @@ export function evaluate(answers: Answers): TriageResult {
       score,
       redFlags,
       reasons,
-      title: 'Va te faire voir rapidement',
+      title: 'Une consultation rapide est recommandée',
       summary:
-        'Les réponses contiennent un ou plusieurs signes qui ne doivent pas attendre.',
+        'Vos réponses contiennent un ou plusieurs signes qui doivent être évalués sans attendre.',
       advice: [
-        'Rends-toi au centre de santé le plus proche, ou fais-toi accompagner.',
-        'Ne reste pas seul(e) pendant les prochaines heures.',
-        'Ne prends pas de médicament sans avis si tu n’en as pas l’habitude.',
-        ...advice.slice(0, 1),
+        'Rendez-vous au centre de santé le plus proche, ou faites-vous accompagner.',
+        'Ne restez pas seul(e) pendant les prochaines heures.',
+        'Ne prenez pas de médicament sans avis si vous n’en avez pas l’habitude.',
       ],
+      categorie,
     };
   }
 
-  if (score >= 5) {
+  if (score >= 2 || reasons.length > 0) {
     return {
       level: 'consultation',
       score,
       redFlags: [],
       reasons,
-      title: 'Un médecin devrait te voir',
+      title: 'Un médecin devrait vous voir',
       summary:
         'Ce n’est pas forcément grave, mais les signes décrits justifient un avis médical plutôt qu’une simple surveillance.',
       advice: [
-        'Choisis un médecin et envoie-lui le résumé de ton évaluation.',
-        'Note l’heure de chaque symptôme nouveau ou qui s’aggrave.',
-        'Si ça se dégrade avant l’avis, repasse par l’évaluation.',
-        ...advice.slice(0, 2),
+        'Choisissez un médecin dans l’annuaire et envoyez-lui le résumé de votre évaluation.',
+        'Notez l’heure de chaque symptôme nouveau ou qui s’aggrave.',
+        'Si cela se dégrade avant l’avis, refaites l’évaluation.',
       ],
+      categorie,
     };
+  }
+
+  if (categorie === 'paludisme') {
+    advice.push('Hydratez-vous régulièrement, même sans soif.');
+    advice.push('Dormez sous une moustiquaire imprégnée.');
+  } else if (categorie === 'respiratoire') {
+    advice.push('Buvez des boissons tièdes, évitez la fumée et la poussière.');
+    advice.push('Aérez la pièce et dormez la tête un peu surélevée.');
+  } else if (categorie === 'digestif') {
+    advice.push('Réhydratez-vous : eau et sels de réhydratation orale (SRO) si disponibles.');
+    advice.push('Mangez riz, banane, bouillie. Évitez le lait et le gras.');
+  } else if (categorie === 'grossesse') {
+    advice.push('Prenez rendez-vous pour une consultation prénatale.');
+    advice.push('Évitez l’automédication pendant la grossesse.');
+  } else if (categorie === 'enfant') {
+    advice.push('Surveillez la température et l’hydratation de l’enfant.');
+    advice.push('Consultez rapidement si l’enfant refuse de boire ou est très somnolent.');
+  } else if (categorie === 'chronique') {
+    advice.push('Continuez votre traitement si vous en avez un.');
+    advice.push('Notez vos mesures (glycémie, tension) et parlez-en à votre médecin.');
+  } else {
+    advice.push('Reposez-vous et surveillez l’évolution.');
+    advice.push('Notez ce qui a changé et depuis quand.');
   }
 
   return {
@@ -309,17 +626,23 @@ export function evaluate(answers: Answers): TriageResult {
     reasons: [],
     title: 'À surveiller à la maison',
     summary:
-      'Rien d’inquiétant dans tes réponses pour l’instant. Repose-toi et surveille l’évolution.',
+      'Rien d’inquiétant dans vos réponses pour l’instant. Reposez-vous et surveillez l’évolution.',
     advice: [
       ...advice,
-      'Réévalue dans 48 h si les symptômes persistent.',
-      'Reviens sur l’évaluation si un signe d’alerte apparaît.',
+      'Réévaluez dans 48 h si les symptômes persistent.',
+      'Revenez sur l’évaluation si un signe d’alerte apparaît.',
     ],
+    categorie,
   };
 }
 
 export function answerLabel(questionId: string, value: string): string {
-  const question = questions.find((q) => q.id === questionId);
+  const allQuestions = [
+    ...PRE_QUESTIONS,
+    questionCategorie,
+    ...CATEGORIES.flatMap((c) => c.questions),
+  ];
+  const question = allQuestions.find((q) => q.id === questionId);
   const option = question?.options.find((o) => o.value === value);
   return option?.label ?? value;
 }

@@ -89,18 +89,26 @@ export function Badge({
   );
 }
 
+/* ------------------------------------------------------------------ */
+/*  Button — nouveau design                                            */
+/* ------------------------------------------------------------------ */
+
 export function Button({
   label,
   onPress,
   variant = "primary",
   disabled,
   loading,
+  icon,
+  size = "md",
 }: {
   label: string;
   onPress: () => void;
   variant?: "primary" | "secondary" | "ghost" | "danger";
   disabled?: boolean;
   loading?: boolean;
+  icon?: ReactNode;
+  size?: "sm" | "md" | "lg";
 }) {
   const bg =
     variant === "primary"
@@ -110,6 +118,7 @@ export function Button({
         : variant === "secondary"
           ? colors.primarySoft
           : "transparent";
+
   const fg =
     variant === "primary" || variant === "danger"
       ? "#FFFFFF"
@@ -117,15 +126,35 @@ export function Button({
         ? colors.primary
         : colors.inkSoft;
 
+  const border =
+    variant === "primary" || variant === "danger"
+      ? bg
+      : variant === "secondary"
+        ? colors.primary
+        : colors.line;
+
+  const height =
+    size === "sm" ? 42 : size === "lg" ? 58 : 50;
+
+  const fontSize =
+    size === "sm" ? 13 : size === "lg" ? 16 : 15;
+
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || loading }}
       onPress={onPress}
       disabled={disabled || loading}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: bg },
+        {
+          backgroundColor: bg,
+          borderColor: border,
+          height,
+        },
         variant === "ghost" && styles.buttonGhost,
+        variant === "secondary" && styles.buttonSecondary,
+        variant === "danger" && styles.buttonDanger,
         (disabled || loading) && styles.buttonDisabled,
         pressed && !disabled && styles.buttonPressed,
       ]}
@@ -133,11 +162,25 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
-        <T style={[styles.buttonText, { color: fg }]}>{label}</T>
+        <View style={styles.buttonContent}>
+          {icon ? <View style={styles.buttonIcon}>{icon}</View> : null}
+          <T
+            style={[
+              styles.buttonText,
+              { color: fg, fontSize },
+            ]}
+          >
+            {label}
+          </T>
+        </View>
       )}
     </Pressable>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/*  OptionCard                                                         */
+/* ------------------------------------------------------------------ */
 
 export function OptionCard({
   label,
@@ -174,6 +217,10 @@ export function OptionCard({
   );
 }
 
+/* ------------------------------------------------------------------ */
+/*  CheckCard                                                          */
+/* ------------------------------------------------------------------ */
+
 export function CheckCard({
   label,
   selected,
@@ -204,6 +251,10 @@ export function CheckCard({
   );
 }
 
+/* ------------------------------------------------------------------ */
+/*  Progress                                                           */
+/* ------------------------------------------------------------------ */
+
 export function Progress({ value }: { value: number }) {
   const clamped = Math.max(0, Math.min(1, value));
   return (
@@ -225,6 +276,10 @@ export function Bullet({ children }: { children: ReactNode }) {
     </View>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/*  Styles                                                             */
+/* ------------------------------------------------------------------ */
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
@@ -260,20 +315,57 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   badgeText: { fontSize: 12, fontWeight: "700", letterSpacing: 0.2 },
+
+  /* ---------- Button ---------- */
   button: {
-    minHeight: 54,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.xl,
+    ...shadow.soft,
   },
   buttonGhost: {
-    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
+    backgroundColor: "transparent",
+    ...shadow.soft,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  buttonSecondary: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+    ...shadow.soft,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  buttonDanger: {
+    borderColor: colors.danger,
+    backgroundColor: colors.danger,
+    ...shadow.soft,
   },
   buttonDisabled: { opacity: 0.45 },
-  buttonPressed: { opacity: 0.85, transform: [{ scale: 0.995 }] },
-  buttonText: { fontSize: 16, fontWeight: "700", letterSpacing: 0.2 },
+  buttonPressed: {
+    opacity: 0.9,
+    transform: [{ scale: 0.98 }],
+  },
+  buttonContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  buttonIcon: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  buttonText: {
+    fontWeight: "700",
+    letterSpacing: 0.2,
+    textAlign: "center",
+  },
+
+  /* ---------- OptionCard / CheckCard ---------- */
   option: {
     flexDirection: "row",
     alignItems: "center",
@@ -326,8 +418,10 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   checkMark: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
+
+  /* ---------- Progress ---------- */
   progressTrack: {
-    height: 5,
+    height: 6,
     backgroundColor: colors.sandDeep,
     borderRadius: radius.pill,
     overflow: "hidden",
@@ -337,6 +431,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderRadius: radius.pill,
   },
+
+  /* ---------- Divider / Bullet ---------- */
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.line,

@@ -354,6 +354,15 @@ export default function CommunauteScreen() {
   const [posts, setPosts] = useState(MOCK_POSTS);
   const [charterAck, setCharterAck] = useState(false);
 
+  // Redirection du bouton Événements vers la page /evenements
+  const handleNavChange = (k: NavKey) => {
+    if (k === "events") {
+      router.push("/evenements");
+      return;
+    }
+    setActiveNav(k);
+  };
+
   const handleJoin = (id: string) =>
     setGroups((prev) =>
       prev.map((g) => (g.id === id ? { ...g, joined: !g.joined } : g)),
@@ -503,7 +512,7 @@ export default function CommunauteScreen() {
             name={profile?.name ?? "Toi"}
             city={profile?.city ?? "Cameroun"}
             activeNav={activeNav}
-            onNavChange={setActiveNav}
+            onNavChange={handleNavChange}
           />
         )}
 
@@ -519,7 +528,7 @@ export default function CommunauteScreen() {
               onJoin={handleJoin}
               onOpenGroup={(id) => router.push(`/communaute/${id}`)}
               activeNav={activeNav}
-              onNavChange={setActiveNav}
+              onNavChange={handleNavChange}
             />
           )}
 
@@ -1167,7 +1176,6 @@ function PostCommentsModal({
                 </View>
               </View>
 
-              {/* Champ de saisie remonté sous l'aperçu */}
               {replyTo ? (
                 <View style={styles.cmReplyBanner}>
                   <Text style={styles.cmReplyBannerText}>
