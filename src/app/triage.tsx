@@ -1,102 +1,79 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { Master } from '@/components/layout';
-import { Button, CheckCard, OptionCard, Progress } from '@/components/ui';
+import { Button, OptionCard, Progress } from '@/components/ui';
 import { T } from '@/components/ui/T';
 import {
   evaluate,
   PRE_QUESTIONS,
-  questionCategorie,
-  questionsForCategorie,
+  questionMaladie,
   type Answers,
-  type CategorieId,
-  type Question,
 } from '@/lib/triage';
 import { useTriage } from '@/store';
-import { colors, font, space } from '@/theme';
+import { colors, font, radius, space } from '@/theme';
 
 export default function TriageScreen() {
   const router = useRouter();
   const { answers, setAnswer, setResult } = useTriage();
   const [index, setIndex] = useState(0);
+  const [texteLibre, setTexteLibre] = useState(
+    typeof answers.maladie_autre === 'string' ? answers.maladie_autre : '',
+  );
   const lock = useRef(false);
 
-  const categorie =
-    typeof answers.categorie === 'string'
-      ? (answers.categorie as CategorieId)
-      : undefined;
-
-  const questions: Question[] = useMemo(() => {
-    if (!categorie) {
-      return [...PRE_QUESTIONS, questionCategorie];
-    }
-    return [
-      ...PRE_QUESTIONS,
-      questionCategorie,
-      ...questionsForCategorie(categorie),
-    ];
-  }, [categorie]);
+  const questions = useMemo(() => [...PRE_QUESTIONS, questionMaladie], []);
 
   const question = questions[index];
   const isLast = index === questions.length - 1;
-  const currentValue = question ? answers[question.id] : undefined;
-  const multiValue = Array.isArray(currentValue) ? currentValue : [];
   const isPre = index < PRE_QUESTIONS.length;
-  const isCategorieStep = index === PRE_QUESTIONS.length;
+  const currentValue = question ? answers[question.id] : undefined;
 
   function finish(finalAnswers: Answers) {
     if (lock.current) return;
     lock.current = true;
     setResult(evaluate(finalAnswers));
-    router.replace('/resultat');
+    router.replace('/communaute');
   }
 
-  function goNext(value: string | string[] | undefined) {
+  function goNext(value: string) {
     if (!question) return;
     const merged: Answers = { ...answers, [question.id]: value };
-    setAnswer(question.id, value ?? '');
+    setAnswer(question.id, value);
+
     if (isLast) {
+      if (value === 'autre') {
+        setAnswer('maladie_autre', texteLibre.trim());
+        merged.maladie_autre = texteLibre.trim();
+      }
       finish(merged);
     } else {
       setIndex((prev) => prev + 1);
-      setTimeout(() => {
-        lock.current = false;
-      }, 60);
     }
   }
 
   function selectSingle(value: string) {
     if (lock.current || !question) return;
-    lock.current = true;
-    const merged: Answers = { ...answers, [question.id]: value };
-    setAnswer(question.id, value);
-    setTimeout(() => {
-      if (isLast) {
-        finish(merged);
-      } else {
-        setIndex((prev) => prev + 1);
-        lock.current = false;
-      }
-    }, 140);
-  }
 
-  function toggleMulti(value: string) {
-    if (!question) return;
-    const exclusive = question.id === 'antecedents' ? 'aucun' : null;
-    let next: string[];
-    if (multiValue.includes(value)) {
-      next = multiValue.filter((v) => v !== value);
-    } else if (exclusive && value === exclusive) {
-      next = [exclusive];
-    } else if (exclusive) {
-      next = [...multiValue.filter((v) => v !== exclusive), value];
-    } else {
-      next = [...multiValue, value];
+    // Pour la dernière question (maladie), on attend la confirmation
+    // via le bouton "Vérifier mon résultat".
+    if (isLast) {
+      setAnswer(question.id, value);
+      return;
     }
-    setAnswer(question.id, next);
+
+    lock.current = true;
+    setTimeout(() => {
+      goNext(value);
+      lock.current = false;
+    }, 140);
   }
 
   function back() {
@@ -110,11 +87,14 @@ export default function TriageScreen() {
   if (!question) return null;
 
   const progress = (index + 1) / questions.length;
+  const peutValider =
+    isLast &&
+    typeof currentValue === 'string' &&
+    (currentValue !== 'autre' || texteLibre.trim().length >= 3);
 
   return (
     <Master title="Évaluation">
       <View style={styles.container}>
-        {/* En-tête : bouton retour + étape */}
         <View style={styles.topRow}>
           <Pressable
             accessibilityRole="button"
@@ -144,7 +124,6 @@ export default function TriageScreen() {
 
         <Progress value={progress} />
 
-        {/* Bandeau d'information pour les questions préalables */}
         {isPre ? (
           <View style={styles.infoBanner}>
             <Ionicons
@@ -158,34 +137,27 @@ export default function TriageScreen() {
           </View>
         ) : null}
 
-        {/* Bandeau pour la question de catégorie */}
-        {isCategorieStep ? (
+        {isLast ? (
           <View style={styles.infoBanner}>
             <Ionicons
-              name="compass-outline"
+              name="medkit-outline"
               size={16}
               color={colors.primary}
             />
             <T style={styles.infoBannerText}>
-              Choisissez la thématique qui correspond à votre situation.
+              Choisissez la maladie ou le symptôme principal.
             </T>
           </View>
         ) : null}
 
         <View style={styles.category}>
           <Ionicons
-            name={
-              isPre
-                ? 'person-outline'
-                : isCategorieStep
-                  ? 'compass-outline'
-                  : 'help-circle-outline'
-            }
+            name={isPre ? 'person-outline' : 'medkit-outline'}
             size={13}
             color={colors.primary}
           />
           <T style={styles.categoryText}>
-            {isPre ? 'Profil' : isCategorieStep ? 'Thématique' : 'Orientation'}
+            {isPre ? 'Profil' : 'Maladie'}
           </T>
         </View>
 
@@ -193,47 +165,43 @@ export default function TriageScreen() {
         {question.hint ? <T style={styles.hint}>{question.hint}</T> : null}
 
         <View style={styles.options}>
-          {question.options.map((option) => {
-            if (question.type === 'multi') {
-              return (
-                <CheckCard
-                  key={option.value}
-                  label={option.label}
-                  selected={multiValue.includes(option.value)}
-                  onPress={() => toggleMulti(option.value)}
-                />
-              );
-            }
-            return (
-              <OptionCard
-                key={option.value}
-                label={option.label}
-                sub={option.sub}
-                selected={currentValue === option.value}
-                onPress={() => selectSingle(option.value)}
-              />
-            );
-          })}
+          {question.options.map((option) => (
+            <OptionCard
+              key={option.value}
+              label={option.label}
+              sub={option.sub}
+              selected={currentValue === option.value}
+              onPress={() => selectSingle(option.value)}
+            />
+          ))}
         </View>
 
-        {question.optional ? (
-          <T style={styles.skipHint}>
-            Vous pouvez continuer sans rien sélectionner.
-          </T>
+        {isLast && currentValue === 'autre' ? (
+          <View style={styles.autreWrap}>
+            <T style={styles.autreLabel}>
+              Précisez la maladie ou le symptôme
+            </T>
+            <TextInput
+              value={texteLibre}
+              onChangeText={setTexteLibre}
+              placeholder="Ex. douleur au ventre, éruption cutanée…"
+              placeholderTextColor={colors.muted}
+              style={styles.autreInput}
+              autoFocus
+            />
+          </View>
         ) : null}
 
-        {question.type === 'multi' && multiValue.length > 0 ? (
-          <T style={styles.selectedHint}>
-            {`${multiValue.length} sélectionné${multiValue.length > 1 ? 's' : ''}`}
-          </T>
-        ) : null}
-
-        {/* Bouton Continuer dans la page pour les questions multi */}
-        {question.type === 'multi' ? (
+        {isLast ? (
           <View style={styles.nextBtnWrap}>
             <Button
-              label={isLast ? 'Voir le résultat' : 'Continuer'}
-              onPress={() => goNext(multiValue)}
+              label="Vérifier mon résultat"
+              onPress={() => {
+                if (peutValider && typeof currentValue === 'string') {
+                  goNext(currentValue);
+                }
+              }}
+              disabled={!peutValider}
             />
           </View>
         ) : null}
@@ -317,13 +285,22 @@ const styles = StyleSheet.create({
   question: { ...font.h2, color: colors.ink, marginTop: space.md },
   hint: { ...font.small, color: colors.inkSoft, marginTop: space.sm, lineHeight: 20 },
   options: { marginTop: space.xl, gap: space.sm },
-  skipHint: { ...font.small, color: colors.muted, marginTop: space.md, textAlign: 'center' },
-  selectedHint: {
-    fontFamily: 'Comfortaa_600SemiBold',
+  autreWrap: { marginTop: space.md, gap: 6 },
+  autreLabel: {
+    fontFamily: 'Comfortaa_700Bold',
     fontSize: 12,
-    color: colors.primary,
-    textAlign: 'center',
-    marginTop: space.md,
+    color: colors.inkSoft,
+  },
+  autreInput: {
+    ...font.body,
+    fontSize: 14,
+    color: colors.ink,
+    paddingHorizontal: space.md,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
   },
   nextBtnWrap: { marginTop: space.lg },
 });
