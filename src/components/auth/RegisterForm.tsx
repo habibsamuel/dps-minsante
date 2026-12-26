@@ -11,8 +11,8 @@ import {
   FOSA_KINDS,
   LICENSE_LABEL,
   PROFESSIONS,
+  isBackendConfigured,
   isPro,
-  normalizePhone,
   sendOtp,
   stepLabel,
   stepsFor,
@@ -25,7 +25,6 @@ import {
 } from '@/lib/auth';
 import type { IconName } from '@/lib/navigation';
 import { saveJSON, STORAGE_KEYS } from '@/lib/storage';
-import { isBackendConfigured } from '@/lib/supabase';
 import { useTriage, type Role } from '@/store';
 import { colors, font, space } from '@/theme';
 
@@ -50,12 +49,13 @@ const TYPE_ICON: Record<AccountType, IconName> = {
   fosa: 'business-outline',
 };
 
-const EMPTY: RegisterData = { type: 'patient', name: '', phone: '', city: '', acceptedTerms: false };
-
-function formatPhone(phone: string | null): string {
-  if (!phone) return '';
-  return phone.replace(/^(\+237)(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/, '$1 $2$3 $4 $5 $6');
-}
+const EMPTY: RegisterData = {
+  type: 'patient',
+  name: '',
+  email: '',
+  city: '',
+  acceptedTerms: false,
+};
 
 function copyFor(step: StepId, type: AccountType): { title: string; sub: string } {
   if (step === 'type') {
@@ -77,7 +77,10 @@ function copyFor(step: StepId, type: AccountType): { title: string; sub: string 
       ? { title: 'Ta pharmacie', sub: 'Les patients pourront te trouver près de chez eux.' }
       : { title: 'Ta formation sanitaire', sub: 'Les patients pourront te trouver près de chez eux.' };
   }
-  return { title: 'Vérifie ton numéro', sub: 'Saisis le code à 6 chiffres reçu par SMS.' };
+  return {
+    title: 'Vérifie ton email',
+    sub: 'Saisis le code à 6 chiffres reçu par email.',
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -152,13 +155,13 @@ export function RegisterForm() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  /** Changer de profil repart d'une base propre (on garde nom, téléphone, ville). */
+  /** Changer de profil repart d'une base propre (on garde nom, email, ville). */
   const chooseType = (type: AccountType) => {
     setErrors({});
     setForm((prev) => ({
       type,
       name: prev.name,
-      phone: prev.phone,
+      email: prev.email,
       city: prev.city,
       acceptedTerms: prev.acceptedTerms,
     }));
@@ -166,7 +169,7 @@ export function RegisterForm() {
 
   async function requestCode() {
     setBusy(true);
-    const res = await sendOtp(normalizePhone(form.phone)!, { ...form });
+    const res = await sendOtp(form.email.trim(), { ...form });
     setBusy(false);
     if (!res.ok) return setBanner(res.message);
     setCode('');
@@ -178,7 +181,7 @@ export function RegisterForm() {
   async function resend() {
     if (cooldown > 0 || busy) return;
     setBusy(true);
-    const res = await sendOtp(normalizePhone(form.phone)!, { ...form });
+    const res = await sendOtp(form.email.trim(), { ...form });
     setBusy(false);
     if (!res.ok) return setBanner(res.message);
     setCode('');
@@ -189,20 +192,20 @@ export function RegisterForm() {
   async function submitCode() {
     if (code.length < 6) return setCodeError('Saisis les 6 chiffres du code.');
     setBusy(true);
-    const phone = normalizePhone(form.phone)!;
-    const res = await verifyOtp(phone, code);
+    const email = form.email.trim();
+    const res = await verifyOtp(email, code);
     if (!res.ok) {
       setBusy(false);
       return setCodeError(res.message);
     }
     await saveJSON(STORAGE_KEYS.registration, {
       ...form,
-      phone,
+      email,
       status: pro ? 'en_attente' : 'actif',
     });
     saveProfile({
       name: form.name.trim(),
-      phone,
+      email,
       city: form.city.trim(),
       role: ROLE_BY_TYPE[form.type],
     });
@@ -291,14 +294,16 @@ export function RegisterForm() {
               error={errors.name}
             />
             <Field
-              label="Téléphone"
-              prefix="+237"
-              value={form.phone}
-              onChangeText={(v) => set('phone', v)}
-              placeholder="6XX XX XX XX"
-              keyboardType="phone-pad"
-              error={errors.phone}
-              hint="Tu recevras un code de vérification par SMS."
+              label="Email"
+              icon="mail-outline"
+              value={form.email}
+              onChangeText={(v) => set('email', v)}
+              placeholder="toi@exemple.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              error={errors.email}
+              hint="Tu recevras un code de vérification par email."
             />
             <Field
               label="Ville"
@@ -404,9 +409,9 @@ export function RegisterForm() {
         {/* ---------- Vérification ---------- */}
         {stepId === 'verify' ? (
           <View>
-            <View style={styles.phoneBadge}>
-              <Ionicons name="chatbubble-ellipses" size={16} color={colors.primary} />
-              <Text style={styles.phoneText}>{formatPhone(normalizePhone(form.phone))}</Text>
+            <View style={styles.emailBadge}>
+              <Ionicons name="mail" size={16} color={colors.primary} />
+              <Text style={styles.emailText}>{form.email.trim()}</Text>
             </View>
 
             <OtpInput
@@ -480,7 +485,7 @@ export function RegisterForm() {
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
 
-  phoneBadge: {
+  emailBadge: {
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
@@ -490,7 +495,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: colors.primarySoft,
   },
-  phoneText: { ...font.small, fontWeight: '700', color: colors.primary },
+  emailText: { ...font.small, fontWeight: '700', color: colors.primary },
   centered: { alignItems: 'center' },
   resend: { alignSelf: 'center', paddingVertical: space.md, marginTop: space.sm },
   resendText: { ...font.small, fontWeight: '700', color: colors.primary },

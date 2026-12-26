@@ -27,7 +27,7 @@ import {
   type LanguageCode,
 } from "@/lib/language";
 import {
-  MENU_ITEMS,
+  getMenuItemsForRole,
   ROUTES,
   type IconName,
   type MenuItem,
@@ -61,16 +61,30 @@ function useNav() {
   const pathname = usePathname();
   const { profile, signOut } = useTriage();
 
-  const items = MENU_ITEMS.filter(
-    (item) => !item.roles || (profile && item.roles.includes(profile.role)),
+  // Filtre par rôle + déduplication par `key`
+  const rawItems = getMenuItemsForRole(profile?.role);
+
+  // Remplace l'item "Évaluation" par "Événements DPS"
+  const items: MenuItem[] = rawItems.map((item) =>
+    item.key === "triage"
+      ? {
+          ...item,
+          key: "events",
+          label: "Campagne de sante",
+          icon: "calendar" as IconName,
+          href: "/evenements" as Href,
+        }
+      : item,
   );
 
+  // CTA contextuel selon le rôle
   const cta: { label: string; icon: IconName; href: Href } = !profile
     ? { label: "Créer mon compte", icon: "person-add", href: ROUTES.register }
-    : profile.role === "medecin"
-      ? { label: "Espace médecin", icon: "medkit", href: "/espace-medecin" }
-      : { label: "Nouvelle évaluation", icon: "pulse", href: "/triage" };
+    : profile.role === "medecin" || profile.role === "admin"
+      ? { label: "Espace médecin", icon: "medkit", href: "/admin" }
+      : { label: "Mon tableau de bord", icon: "grid", href: ROUTES.dashboard };
 
+  // Bouton compte rond
   const account: { label: string; icon: IconName; href: Href } = profile
     ? { label: "Mon profil", icon: "person", href: "/profil" }
     : { label: "Se connecter", icon: "log-in-outline", href: ROUTES.login };
@@ -412,7 +426,10 @@ function DesktopMenu({ nav }: { nav: Nav }) {
   const { items, cta, account, isActive, go } = nav;
   const [openKey, setOpenKey] = useState<string | null>(null);
 
-  const links = items.filter((item) => item.key !== "home");
+  // On retire 'home' (déjà géré par le logo) et 'pro' (affiché en CTA à droite)
+  const links = items.filter(
+    (item) => item.key !== "home" && item.key !== "pro",
+  );
 
   return (
     <BarShell>
@@ -668,6 +685,9 @@ function MobileMenu({ nav, title }: { nav: Nav; title?: string }) {
     outputRange: [-14, 0],
   });
 
+  // On retire 'pro' de la liste mobile (déjà dans le CTA en bas)
+  const mobileItems = items.filter((item) => item.key !== "pro");
+
   return (
     <>
       <BarShell
@@ -768,7 +788,7 @@ function MobileMenu({ nav, title }: { nav: Nav; title?: string }) {
                 bounces={false}
               >
                 <View style={styles.list}>
-                  {items.map((item) => (
+                  {mobileItems.map((item) => (
                     <MobRow
                       key={item.key}
                       item={item}
