@@ -18,12 +18,32 @@ import type { IconName } from '@/lib/navigation';
 import { useTriage } from '@/store';
 import { colors, font, radius, shadow, space } from '@/theme';
 
+const WIDE_MIN = 1000;
+
 export default function DoctorsScreen() {
   const router = useRouter();
   const { selectDoctor, result } = useTriage();
-  const [filter, setFilter] = useState<SpecialtyFilter>('Tous');
   const { width } = useWindowDimensions();
-  const isWide = width >= 900;
+  const isWide = width >= WIDE_MIN;
+
+  /* ---------- Filtres ---------- */
+  const [specialty, setSpecialty] = useState<SpecialtyFilter>('Tous');
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [city, setCity] = useState<string | null>(null);
+  const [language, setLanguage] = useState<string | null>(null);
+
+  /* ---------- Dérivés ---------- */
+  const cities = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of doctors) set.add(d.city);
+    return Array.from(set).sort();
+  }, []);
+
+  const languages = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of doctors) for (const l of d.languages) set.add(l);
+    return Array.from(set).sort();
+  }, []);
 
   const counts = useMemo(() => {
     const map: Record<string, number> = { Tous: doctors.length };
@@ -32,23 +52,51 @@ export default function DoctorsScreen() {
   }, []);
 
   const list = useMemo(() => {
-    const filtered = doctors.filter((d) => filter === 'Tous' || d.specialty === filter);
-    return [...filtered].sort((a, b) => Number(b.availableNow) - Number(a.availableNow));
-  }, [filter]);
+    const filtered = doctors.filter((d) => {
+      if (specialty !== 'Tous' && d.specialty !== specialty) return false;
+      if (onlyAvailable && !d.availableNow) return false;
+      if (city && d.city !== city) return false;
+      if (language && !d.languages.includes(language)) return false;
+      return true;
+    });
+    return [...filtered].sort(
+      (a, b) => Number(b.availableNow) - Number(a.availableNow),
+    );
+  }, [specialty, onlyAvailable, city, language]);
 
   const availableNow = list.filter((d) => d.availableNow).length;
-  const featured = useMemo(() => list.find((d) => d.availableNow), [list]);
-  const rest = useMemo(() => list.filter((d) => d.id !== featured?.id), [list, featured]);
+  const featured = useMemo(
+    () => list.find((d) => d.availableNow) ?? list[0],
+    [list],
+  );
+  const rest = useMemo(
+    () => list.filter((d) => d.id !== featured?.id),
+    [list, featured],
+  );
+
+  const filtersActive =
+    specialty !== 'Tous' || onlyAvailable || !!city || !!language;
+
+  const resetFilters = () => {
+    setSpecialty('Tous');
+    setOnlyAvailable(false);
+    setCity(null);
+    setLanguage(null);
+  };
 
   const openDoctor = (doctor: Doctor) => {
     selectDoctor(doctor.id);
-    router.push({ pathname: '/consultation/[id]', params: { id: doctor.id } });
+    router.push({
+      pathname: '/consultation/[id]',
+      params: { id: doctor.id },
+    });
   };
 
+  /* ---------- Rendu ---------- */
   return (
     <Master title="Médecins">
       <View style={styles.container}>
-        {/* ───── Hero ───── */}
+        {/* ---------- Hero ---------- */}
         <View style={styles.hero}>
           <T style={styles.heroTitle}>Trouver un médecin</T>
           <T style={styles.heroLede}>
@@ -57,10 +105,7 @@ export default function DoctorsScreen() {
               : 'Choisis un praticien et envoie-lui le résumé de ton évaluation.'}
           </T>
           <View style={styles.statsRow}>
-            <StatChip
-              icon="people-outline"
-              label={`${doctors.length} praticiens`}
-            />
+            <StatChip icon="people-outline" label={`${doctors.length} praticiens`} />
             <StatChip
               icon="ellipse"
               label={`${availableNow} disponible${availableNow > 1 ? 's' : ''}`}
@@ -73,25 +118,414 @@ export default function DoctorsScreen() {
           </View>
         </View>
 
-        {/* ───── Filtres ───── */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filters}
-        >
+        {/* ---------- Layout principal ---------- */}
+        <View style={[styles.layout, isWide && styles.layoutWide]}>
+          {/* ===== Filtre latéral (desktop) OU chips (mobile) ===== */}
+          {isWide ? (
+            <View style={styles.sidebar}>
+              <SidebarFilters
+                specialty={specialty}
+                onSpecialty={setSpecialty}
+                counts={counts}
+                onlyAvailable={onlyAvailable}
+                onOnlyAvailable={setOnlyAvailable}
+                city={city}
+                onCity={setCity}
+                cities={cities}
+                language={language}
+                onLanguage={setLanguage}
+                languages={languages}
+                filtersActive={filtersActive}
+                onReset={resetFilters}
+                resultCount={list.length}
+              />
+            </View>
+          ) : (
+            <View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filters}
+              >
+                {specialties.map((item) => {
+                  const active = specialty === item;
+                  const count = counts[item] ?? 0;
+                  return (
+                    <Pressable
+                      key={item}
+                      onPress={() => setSpecialty(item)}
+                      style={[styles.chip, active && styles.chipActive]}
+                    >
+                      <T
+                        style={[
+                          styles.chipText,
+                          active && styles.chipTextActive,
+                        ]}
+                      >
+                        {item}
+                      </T>
+                      <View
+                        style={[
+                          styles.chipCount,
+                          active && styles.chipCountActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.chipCountText,
+                            active && styles.chipCountTextActive,
+                          ]}
+                        >
+                          {count}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              <View style={styles.mobileFiltersRow}>
+                <Pressable
+                  onPress={() => setOnlyAvailable((v) => !v)}
+                  style={[
+                    styles.mobileToggle,
+                    onlyAvailable && styles.mobileToggleOn,
+                  ]}
+                >
+                  <Ionicons
+                    name="ellipse"
+                    size={9}
+                    color={onlyAvailable ? '#FFFFFF' : colors.calm}
+                  />
+                  <T
+                    style={[
+                      styles.mobileToggleText,
+                      onlyAvailable && styles.mobileToggleTextOn,
+                    ]}
+                  >
+                    Disponible
+                  </T>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => setCity(null)}
+                  style={[
+                    styles.mobileToggle,
+                    city && styles.mobileToggleOn,
+                  ]}
+                >
+                  <Ionicons
+                    name="location-outline"
+                    size={13}
+                    color={city ? '#FFFFFF' : colors.inkSoft}
+                  />
+                  <T
+                    style={[
+                      styles.mobileToggleText,
+                      city && styles.mobileToggleTextOn,
+                    ]}
+                  >
+                    {city ?? 'Toutes les villes'}
+                  </T>
+                </Pressable>
+
+                {filtersActive ? (
+                  <Pressable onPress={resetFilters} style={styles.mobileReset}>
+                    <Ionicons
+                      name="close-circle"
+                      size={14}
+                      color={colors.danger}
+                    />
+                    <T style={styles.mobileResetText}>Réinitialiser</T>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          )}
+
+          {/* ===== Contenu ===== */}
+          <View style={styles.main}>
+            {/* Carte « recommandé » */}
+            {featured ? (
+              <Pressable
+                onPress={() => openDoctor(featured)}
+                style={({ pressed }) => [
+                  styles.featured,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.featuredBadge}>
+                  <Ionicons name="sparkles" size={11} color="#FFFFFF" />
+                  <T style={styles.featuredBadgeText}>Recommandé</T>
+                </View>
+
+                <View style={styles.featuredBody}>
+                  <View style={styles.featuredAvatarWrap}>
+                    <Image
+                      source={{ uri: featured.avatar }}
+                      style={styles.featuredAvatar}
+                    />
+                    {featured.availableNow ? (
+                      <View style={styles.onlineDot} />
+                    ) : null}
+                  </View>
+                  <View style={styles.featuredInfo}>
+                    <View style={styles.nameRow}>
+                      <Text style={styles.featuredName} numberOfLines={1}>
+                        {featured.name}
+                      </Text>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={14}
+                        color={colors.primary}
+                      />
+                    </View>
+                    <Text style={styles.meta}>
+                      {featured.specialty} · {featured.city}
+                    </Text>
+                    <View style={styles.featuredRating}>
+                      <Ionicons name="star" size={11} color={colors.accent} />
+                      <Text style={styles.ratingValue}>
+                        {featured.rating.toFixed(1)}
+                      </Text>
+                      <T style={styles.ratingCount}>
+                        {`(${featured.reviews} avis)`}
+                      </T>
+                    </View>
+                  </View>
+                </View>
+
+                <Text style={styles.featuredBio} numberOfLines={2}>
+                  {featured.bio}
+                </Text>
+
+                <View style={styles.featuredFooter}>
+                  <View style={styles.facilityRow}>
+                    <Ionicons
+                      name="business-outline"
+                      size={12}
+                      color={colors.muted}
+                    />
+                    <Text style={styles.facility} numberOfLines={1}>
+                      {featured.facility}
+                    </Text>
+                  </View>
+                  <View style={styles.ctaRow}>
+                    <T style={styles.ctaText}>Prendre rendez-vous</T>
+                    <Ionicons
+                      name="arrow-forward"
+                      size={13}
+                      color={colors.primary}
+                    />
+                  </View>
+                </View>
+              </Pressable>
+            ) : null}
+
+            {/* Grille de cartes */}
+            <View style={[styles.list, isWide && styles.listWide]}>
+              {rest.map((doctor) => (
+                <Pressable
+                  key={doctor.id}
+                  onPress={() => openDoctor(doctor)}
+                  style={({ pressed }) => [
+                    styles.card,
+                    isWide && styles.cardWide,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.cardTop}>
+                    <View style={styles.avatarWrap}>
+                      <Image
+                        source={{ uri: doctor.avatar }}
+                        style={styles.avatar}
+                      />
+                      {doctor.availableNow ? (
+                        <View style={styles.onlineDot} />
+                      ) : null}
+                    </View>
+                    <View style={styles.identity}>
+                      <View style={styles.nameRow}>
+                        <Text style={styles.name} numberOfLines={1}>
+                          {doctor.name}
+                        </Text>
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={13}
+                          color={colors.primary}
+                        />
+                      </View>
+                      <Text style={styles.meta}>
+                        {doctor.specialty} · {doctor.city}
+                      </Text>
+                    </View>
+                    <View style={styles.ratingBox}>
+                      <Ionicons name="star" size={11} color={colors.accent} />
+                      <Text style={styles.ratingValue}>
+                        {doctor.rating.toFixed(1)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.facilityRow}>
+                    <Ionicons
+                      name="business-outline"
+                      size={11}
+                      color={colors.muted}
+                    />
+                    <Text style={styles.facility} numberOfLines={1}>
+                      {doctor.facility}
+                    </Text>
+                  </View>
+
+                  <Text style={styles.bio} numberOfLines={2}>
+                    {doctor.bio}
+                  </Text>
+
+                  <View style={styles.langRow}>
+                    {doctor.languages.map((lang) => (
+                      <View key={lang} style={styles.langPill}>
+                        <Text style={styles.langPillText}>{lang}</Text>
+                      </View>
+                    ))}
+                  </View>
+
+                  <View style={styles.cardFooter}>
+                    <View
+                      style={[
+                        styles.availability,
+                        doctor.availableNow && styles.availabilityOn,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.availabilityDot,
+                          doctor.availableNow && styles.availabilityDotOn,
+                        ]}
+                      />
+                      <T
+                        style={[
+                          styles.availabilityText,
+                          doctor.availableNow && styles.availabilityTextOn,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {doctor.availability}
+                      </T>
+                    </View>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color={colors.muted}
+                    />
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+
+            {/* État vide */}
+            {list.length === 0 ? (
+              <View style={styles.empty}>
+                <Ionicons
+                  name="search-outline"
+                  size={32}
+                  color={colors.muted}
+                />
+                <T style={styles.emptyTitle}>Aucun médecin trouvé</T>
+                <T style={styles.emptyText}>
+                  Essaie une autre spécialité ou réinitialise les filtres.
+                </T>
+                <Pressable onPress={resetFilters} style={styles.emptyReset}>
+                  <T style={styles.emptyResetText}>Réinitialiser</T>
+                </Pressable>
+              </View>
+            ) : null}
+
+            <T style={styles.note}>
+              Médecins de démonstration. Les profils réels seront vérifiés
+              (ordre des médecins, diplôme) avant publication.
+            </T>
+          </View>
+        </View>
+      </View>
+    </Master>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Filtre latéral                                                     */
+/* ------------------------------------------------------------------ */
+
+function SidebarFilters({
+  specialty,
+  onSpecialty,
+  counts,
+  onlyAvailable,
+  onOnlyAvailable,
+  city,
+  onCity,
+  cities,
+  language,
+  onLanguage,
+  languages,
+  filtersActive,
+  onReset,
+  resultCount,
+}: {
+  specialty: SpecialtyFilter;
+  onSpecialty: (s: SpecialtyFilter) => void;
+  counts: Record<string, number>;
+  onlyAvailable: boolean;
+  onOnlyAvailable: (v: boolean) => void;
+  city: string | null;
+  onCity: (c: string | null) => void;
+  cities: string[];
+  language: string | null;
+  onLanguage: (l: string | null) => void;
+  languages: string[];
+  filtersActive: boolean;
+  onReset: () => void;
+  resultCount: number;
+}) {
+  return (
+    <View style={styles.sideCard}>
+      <View style={styles.sideHeader}>
+        <Ionicons name="options-outline" size={16} color={colors.primary} />
+        <T style={styles.sideTitle}>Filtres</T>
+      </View>
+
+      {/* Spécialité */}
+      <View style={styles.sideSection}>
+        <T style={styles.sideSectionTitle}>Spécialité</T>
+        <View style={styles.sideOptions}>
           {specialties.map((item) => {
-            const active = filter === item;
+            const active = specialty === item;
             const count = counts[item] ?? 0;
             return (
               <Pressable
                 key={item}
-                onPress={() => setFilter(item)}
-                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => onSpecialty(item)}
+                style={[styles.sideOption, active && styles.sideOptionOn]}
               >
-                <T style={[styles.chipText, active && styles.chipTextActive]}>{item}</T>
-                <View style={[styles.chipCount, active && styles.chipCountActive]}>
+                <T
+                  style={[
+                    styles.sideOptionText,
+                    active && styles.sideOptionTextOn,
+                  ]}
+                >
+                  {item}
+                </T>
+                <View
+                  style={[
+                    styles.sideOptionCount,
+                    active && styles.sideOptionCountOn,
+                  ]}
+                >
                   <Text
-                    style={[styles.chipCountText, active && styles.chipCountTextActive]}
+                    style={[
+                      styles.sideOptionCountText,
+                      active && styles.sideOptionCountTextOn,
+                    ]}
                   >
                     {count}
                   </Text>
@@ -99,161 +533,127 @@ export default function DoctorsScreen() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
+      </View>
 
-        {/* ───── Carte « recommandé » ───── */}
-        {featured ? (
-          <Pressable
-            onPress={() => openDoctor(featured)}
-            style={({ pressed }) => [styles.featured, pressed && styles.pressed]}
+      {/* Disponibilité */}
+      <View style={styles.sideSection}>
+        <T style={styles.sideSectionTitle}>Disponibilité</T>
+        <Pressable
+          onPress={() => onOnlyAvailable(!onlyAvailable)}
+          style={styles.sideSwitchRow}
+        >
+          <View
+            style={[
+              styles.sideCheckbox,
+              onlyAvailable && styles.sideCheckboxOn,
+            ]}
           >
-            <View style={styles.featuredBadge}>
-              <Ionicons name="sparkles" size={11} color="#FFFFFF" />
-              <T style={styles.featuredBadgeText}>Recommandé</T>
-            </View>
+            {onlyAvailable ? (
+              <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+            ) : null}
+          </View>
+          <T style={styles.sideSwitchLabel}>Disponible maintenant</T>
+        </Pressable>
+      </View>
 
-            <View style={styles.featuredBody}>
-              <View style={styles.featuredAvatarWrap}>
-                <Image source={{ uri: featured.avatar }} style={styles.featuredAvatar} />
-                <View style={styles.onlineDot} />
-              </View>
-              <View style={styles.featuredInfo}>
-                <View style={styles.nameRow}>
-                  <Text style={styles.featuredName} numberOfLines={1}>
-                    {featured.name}
-                  </Text>
-                  <Ionicons name="checkmark-circle" size={14} color={colors.primary} />
-                </View>
-                <Text style={styles.meta}>
-                  {featured.specialty} · {featured.city}
-                </Text>
-                <View style={styles.featuredRating}>
-                  <Ionicons name="star" size={11} color={colors.accent} />
-                  <Text style={styles.ratingValue}>{featured.rating.toFixed(1)}</Text>
-                  <T style={styles.ratingCount}>{`(${featured.reviews} avis)`}</T>
-                </View>
-              </View>
-            </View>
-
-            <Text style={styles.featuredBio} numberOfLines={2}>
-              {featured.bio}
-            </Text>
-
-            <View style={styles.featuredFooter}>
-              <View style={styles.facilityRow}>
-                <Ionicons name="business-outline" size={12} color={colors.muted} />
-                <Text style={styles.facility} numberOfLines={1}>
-                  {featured.facility}
-                </Text>
-              </View>
-              <View style={styles.ctaRow}>
-                <T style={styles.ctaText}>Prendre rendez-vous</T>
-                <Ionicons name="arrow-forward" size={13} color={colors.primary} />
-              </View>
-            </View>
-          </Pressable>
-        ) : null}
-
-        {/* ───── Liste ───── */}
-        <View style={[styles.list, isWide && styles.listWide]}>
-          {rest.map((doctor) => (
-            <Pressable
-              key={doctor.id}
-              onPress={() => openDoctor(doctor)}
-              style={({ pressed }) => [
-                styles.card,
-                isWide && styles.cardWide,
-                pressed && styles.pressed,
+      {/* Ville */}
+      <View style={styles.sideSection}>
+        <T style={styles.sideSectionTitle}>Ville</T>
+        <View style={styles.sideOptions}>
+          <Pressable
+            onPress={() => onCity(null)}
+            style={[styles.sideOption, !city && styles.sideOptionOn]}
+          >
+            <T
+              style={[
+                styles.sideOptionText,
+                !city && styles.sideOptionTextOn,
               ]}
             >
-              <View style={styles.cardTop}>
-                <View style={styles.avatarWrap}>
-                  <Image source={{ uri: doctor.avatar }} style={styles.avatar} />
-                  {doctor.availableNow ? <View style={styles.onlineDot} /> : null}
-                </View>
-                <View style={styles.identity}>
-                  <View style={styles.nameRow}>
-                    <Text style={styles.name} numberOfLines={1}>
-                      {doctor.name}
-                    </Text>
-                    <Ionicons name="checkmark-circle" size={13} color={colors.primary} />
-                  </View>
-                  <Text style={styles.meta}>
-                    {doctor.specialty} · {doctor.city}
-                  </Text>
-                </View>
-                <View style={styles.ratingBox}>
-                  <Ionicons name="star" size={11} color={colors.accent} />
-                  <Text style={styles.ratingValue}>{doctor.rating.toFixed(1)}</Text>
-                </View>
-              </View>
-
-              <View style={styles.facilityRow}>
-                <Ionicons name="business-outline" size={11} color={colors.muted} />
-                <Text style={styles.facility} numberOfLines={1}>
-                  {doctor.facility}
-                </Text>
-              </View>
-
-              <Text style={styles.bio} numberOfLines={2}>
-                {doctor.bio}
-              </Text>
-
-              <View style={styles.langRow}>
-                {doctor.languages.map((lang) => (
-                  <View key={lang} style={styles.langPill}>
-                    <Text style={styles.langPillText}>{lang}</Text>
-                  </View>
-                ))}
-              </View>
-
-              <View style={styles.cardFooter}>
-                <View
-                  style={[styles.availability, doctor.availableNow && styles.availabilityOn]}
-                >
-                  <View
-                    style={[
-                      styles.availabilityDot,
-                      doctor.availableNow && styles.availabilityDotOn,
-                    ]}
-                  />
-                  <T
-                    style={[
-                      styles.availabilityText,
-                      doctor.availableNow && styles.availabilityTextOn,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {doctor.availability}
-                  </T>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-              </View>
-            </Pressable>
-          ))}
-        </View>
-
-        {/* ───── État vide ───── */}
-        {list.length === 0 ? (
-          <View style={styles.empty}>
-            <Ionicons name="search-outline" size={32} color={colors.muted} />
-            <T style={styles.emptyTitle}>Aucun médecin trouvé</T>
-            <T style={styles.emptyText}>
-              Essaie une autre spécialité ou change les filtres.
+              Toutes
             </T>
-          </View>
-        ) : null}
-
-        <T style={styles.note}>
-          Médecins de démonstration. Les profils réels seront vérifiés (ordre des médecins,
-          diplôme) avant publication.
-        </T>
+          </Pressable>
+          {cities.map((c) => {
+            const active = city === c;
+            return (
+              <Pressable
+                key={c}
+                onPress={() => onCity(c)}
+                style={[styles.sideOption, active && styles.sideOptionOn]}
+              >
+                <T
+                  style={[
+                    styles.sideOptionText,
+                    active && styles.sideOptionTextOn,
+                  ]}
+                >
+                  {c}
+                </T>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
-    </Master>
+
+      {/* Langue */}
+      <View style={styles.sideSection}>
+        <T style={styles.sideSectionTitle}>Langue</T>
+        <View style={styles.sideOptions}>
+          <Pressable
+            onPress={() => onLanguage(null)}
+            style={[styles.sideOption, !language && styles.sideOptionOn]}
+          >
+            <T
+              style={[
+                styles.sideOptionText,
+                !language && styles.sideOptionTextOn,
+              ]}
+            >
+              Toutes
+            </T>
+          </Pressable>
+          {languages.map((l) => {
+            const active = language === l;
+            return (
+              <Pressable
+                key={l}
+                onPress={() => onLanguage(l)}
+                style={[styles.sideOption, active && styles.sideOptionOn]}
+              >
+                <T
+                  style={[
+                    styles.sideOptionText,
+                    active && styles.sideOptionTextOn,
+                  ]}
+                >
+                  {l}
+                </T>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Résultat + reset */}
+      <View style={styles.sideFooter}>
+        <T style={styles.sideResult}>
+          {`${resultCount} résultat${resultCount > 1 ? 's' : ''}`}
+        </T>
+        {filtersActive ? (
+          <Pressable onPress={onReset} style={styles.sideReset}>
+            <Ionicons name="refresh" size={13} color={colors.danger} />
+            <T style={styles.sideResetText}>Réinitialiser</T>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
-/* ───── Sous-composants ───── */
+/* ------------------------------------------------------------------ */
+/*  Chip statistique                                                   */
+/* ------------------------------------------------------------------ */
 
 function StatChip({
   icon,
@@ -271,21 +671,29 @@ function StatChip({
         size={12}
         color={highlight ? colors.calm : colors.inkSoft}
       />
-      <T style={[styles.statChipText, highlight && styles.statChipTextHighlight]}>
+      <T
+        style={[
+          styles.statChipText,
+          highlight && styles.statChipTextHighlight,
+        ]}
+      >
         {label}
       </T>
     </View>
   );
 }
 
-/* ───── Styles ───── */
+/* ------------------------------------------------------------------ */
+/*  Styles                                                             */
+/* ------------------------------------------------------------------ */
 
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    maxWidth: 1100,
+    maxWidth: 1240, // ⬅️ élargi (avant 1100)
     alignSelf: 'center',
     paddingTop: space.sm,
+    paddingHorizontal: space.md,
   },
 
   /* Hero */
@@ -320,8 +728,14 @@ const styles = StyleSheet.create({
   },
   statChipTextHighlight: { color: colors.calm },
 
-  /* Filtres */
-  filters: { gap: space.sm, paddingTop: space.lg, paddingBottom: space.lg },
+  /* Layout */
+  layout: { marginTop: space.lg, gap: space.lg },
+  layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
+  sidebar: { width: 280, flexShrink: 0 },
+  main: { flex: 1, minWidth: 0 },
+
+  /* Chips (mobile) */
+  filters: { gap: space.sm, paddingBottom: space.sm },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -358,7 +772,47 @@ const styles = StyleSheet.create({
   },
   chipCountTextActive: { color: '#FFFFFF' },
 
-  /* Carte recommandé */
+  mobileFiltersRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.sm,
+    marginBottom: space.md,
+  },
+  mobileToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+  },
+  mobileToggleOn: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  mobileToggleText: {
+    fontFamily: 'Comfortaa_600SemiBold',
+    fontSize: 12,
+    color: colors.inkSoft,
+  },
+  mobileToggleTextOn: { color: '#FFFFFF' },
+  mobileReset: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  mobileResetText: {
+    fontFamily: 'Comfortaa_700Bold',
+    fontSize: 12,
+    color: colors.danger,
+  },
+
+  /* Carte « recommandé » */
   featured: {
     position: 'relative',
     backgroundColor: colors.surface,
@@ -615,7 +1069,140 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: 'center',
   },
+  emptyReset: {
+    marginTop: space.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+  },
+  emptyResetText: {
+    fontFamily: 'Comfortaa_700Bold',
+    fontSize: 12,
+    color: '#FFFFFF',
+  },
 
+  /* Filtre latéral */
+  sideCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    gap: space.lg,
+    ...shadow.soft,
+  },
+  sideHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sideTitle: {
+    fontFamily: 'Comfortaa_700Bold',
+    fontSize: 15,
+    color: colors.ink,
+  },
+  sideSection: { gap: space.sm },
+  sideSectionTitle: {
+    fontFamily: 'Comfortaa_700Bold',
+    fontSize: 11,
+    color: colors.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  sideOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  sideOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: colors.sand,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+  },
+  sideOptionOn: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  sideOptionText: {
+    fontFamily: 'Comfortaa_600SemiBold',
+    fontSize: 12,
+    color: colors.inkSoft,
+  },
+  sideOptionTextOn: { color: '#FFFFFF' },
+  sideOptionCount: {
+    minWidth: 20,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sideOptionCountOn: { backgroundColor: 'rgba(255,255,255,0.22)' },
+  sideOptionCountText: {
+    fontFamily: 'Comfortaa_700Bold',
+    fontSize: 10,
+    color: colors.inkSoft,
+  },
+  sideOptionCountTextOn: { color: '#FFFFFF' },
+
+  sideSwitchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  sideCheckbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  sideCheckboxOn: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  sideSwitchLabel: {
+    fontFamily: 'Comfortaa_600SemiBold',
+    fontSize: 13,
+    color: colors.ink,
+  },
+
+  sideFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
+  sideResult: {
+    fontFamily: 'Comfortaa_700Bold',
+    fontSize: 12,
+    color: colors.muted,
+  },
+  sideReset: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  sideResetText: {
+    fontFamily: 'Comfortaa_700Bold',
+    fontSize: 12,
+    color: colors.danger,
+  },
+
+  /* Note */
   note: {
     ...font.small,
     fontSize: 11,
