@@ -13,7 +13,7 @@ const MAX_PARALLEL = 4;
 const MAX_LENGTH = 1000;
 const MAX_ENTRIES = 500;
 const TIMEOUT_MS = 60000;
-const FAIL_TTL_MS = 15000;
+const FAIL_TTL_MS = 15000;;
 
 type Entry = { text: string; auto: boolean };
 type ApiResult = { translated_text: string; source: "ia" | "base" };

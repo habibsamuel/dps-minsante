@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Location from 'expo-location';
 import { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Platform,
   Pressable,
   StyleSheet,
@@ -60,6 +62,139 @@ export function Field({ label, icon, prefix, error, hint, optional, style, ...in
       </View>
 
       {error ? <ErrorText>{error}</ErrorText> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Champ de localisation avec géolocalisation                         */
+/* ------------------------------------------------------------------ */
+
+type LocationFieldProps = {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  onLocationFound?: (coords: { latitude: number; longitude: number }) => void;
+  error?: string;
+  hint?: string;
+  placeholder?: string;
+};
+
+export function LocationField({
+  label,
+  value,
+  onChangeText,
+  onLocationFound,
+  error,
+  hint,
+  placeholder = 'Douala, Yaoundé…',
+}: LocationFieldProps) {
+  const [focused, setFocused] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [locError, setLocError] = useState<string | null>(null);
+
+  async function detectLocation() {
+    setLocError(null);
+    setLoading(true);
+
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setLocError('Permission refusée. Autorise la localisation dans les réglages.');
+        return;
+      }
+
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+
+      const { latitude, longitude } = position.coords;
+
+      // Reverse geocoding pour obtenir le nom de la ville
+      const [address] = await Location.reverseGeocodeAsync({ latitude, longitude });
+
+      if (address) {
+        const cityName =
+          address.city ||
+          address.region ||
+          address.subregion ||
+          `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`;
+        onChangeText(cityName);
+      } else {
+        onChangeText(`${latitude.toFixed(2)}, ${longitude.toFixed(2)}`);
+      }
+
+      onLocationFound?.({ latitude, longitude });
+    } catch {
+      setLocError('Impossible de récupérer ta position. Réessaie.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const hasError = Boolean(error || locError);
+
+  return (
+    <View style={styles.field}>
+      <View style={styles.labelRow}>
+        <Text style={styles.label}>{label}</Text>
+      </View>
+
+      <View style={styles.locationRow}>
+        <View
+          style={[
+            styles.inputWrap,
+            styles.locationInput,
+            focused && styles.inputFocus,
+            hasError ? styles.inputError : null,
+          ]}
+        >
+          <Ionicons
+            name="location-outline"
+            size={18}
+            color={focused ? colors.primary : colors.muted}
+          />
+          <TextInput
+            placeholderTextColor={colors.muted}
+            value={value}
+            onChangeText={(v) => {
+              setLocError(null);
+              onChangeText(v);
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            placeholder={placeholder}
+            autoCapitalize="words"
+            style={[styles.input, NO_OUTLINE]}
+          />
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Utiliser ma position actuelle"
+          onPress={detectLocation}
+          disabled={loading}
+          style={({ pressed }) => [
+            styles.locationButton,
+            pressed && styles.pressed,
+            loading && styles.locationButtonBusy,
+          ]}
+        >
+          {loading ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <Ionicons name="navigate" size={20} color={colors.primary} />
+          )}
+        </Pressable>
+      </View>
+
+      {locError ? (
+        <ErrorText>{locError}</ErrorText>
+      ) : error ? (
+        <ErrorText>{error}</ErrorText>
+      ) : hint ? (
+        <Text style={styles.hint}>{hint}</Text>
+      ) : null}
     </View>
   );
 }
@@ -280,6 +415,21 @@ const styles = StyleSheet.create({
   hint: { ...font.small, fontSize: 12, color: colors.muted, marginTop: 6 },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   error: { ...font.small, fontSize: 12, color: colors.danger, flex: 1 },
+
+  // Localisation
+  locationRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  locationInput: { flex: 1 },
+  locationButton: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  locationButtonBusy: { opacity: 0.7 },
 
   // Carte de choix
   card: {

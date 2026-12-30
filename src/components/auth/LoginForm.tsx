@@ -1,47 +1,51 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from "@expo/vector-icons";
+import type { Href } from "expo-router";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Button } from '@/components/ui';
-import { AuthSub, AuthTitle } from '@/components/layout/AuthShell';
+import { AuthSub, AuthTitle } from "@/components/layout/AuthShell";
+import { Button } from "@/components/ui";
 import {
   DEMO_CODE,
-  normalizePhone,
   sendOtp,
   verifyOtp,
   type AccountType,
   type RegisterData,
-} from '@/lib/auth';
-import { formatPhone } from '@/lib/format';
-import { ROUTES } from '@/lib/navigation';
-import { loadJSON, STORAGE_KEYS } from '@/lib/storage';
-import { isBackendConfigured } from '@/lib/supabase';
-import { useTriage, type Role } from '@/store';
-import { colors, font, space } from '@/theme';
+} from "@/lib/auth";
+import { ROUTES } from "@/lib/navigation";
+import { loadJSON, STORAGE_KEYS } from "@/lib/storage";
+import { isBackendConfigured } from "@/lib/supabase";
+import { useTriage, type Role } from "@/store";
+import { colors, font, space } from "@/theme";
 
-import { ErrorText, Field, InfoNote, OtpInput } from './fields';
+import { ErrorText, Field, InfoNote, OtpInput } from "./fields";
+import { LoginLayout } from "./LoginLayout";
 
 const RESEND_DELAY = 30;
 
-// À étendre dans le store : type Role = 'patient' | 'medecin' | 'pharmacie' | 'fosa'
 const ROLE_BY_TYPE: Record<AccountType, Role> = {
-  patient: 'patient',
-  praticien: 'medecin',
-  pharmacie: 'pharmacie' as Role,
-  fosa: 'fosa' as Role,
+  patient: "patient",
+  praticien: "medecin",
+  pharmacie: "pharmacie" as Role,
+  fosa: "fosa" as Role,
 };
 
-type SavedRegistration = RegisterData & { status?: 'actif' | 'en_attente' };
+type SavedRegistration = RegisterData & { status?: "actif" | "en_attente" };
+
+function routeForRole(role?: string): Href {
+  if (role === "medecin" || role === "admin") return "/admin" as Href;
+  return "/dashboard" as Href;
+}
 
 export function LoginForm() {
   const router = useRouter();
   const { saveProfile } = useTriage();
 
-  const [step, setStep] = useState<'phone' | 'code'>('phone');
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const [phoneError, setPhoneError] = useState<string | undefined>();
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [emailError, setEmailError] = useState<string | undefined>();
   const [codeError, setCodeError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
@@ -53,41 +57,47 @@ export function LoginForm() {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
-  const normalized = normalizePhone(phone);
+  const normalized = email.trim().toLowerCase();
 
   /* ---------- Étape 1 : envoyer le code ---------- */
   async function requestCode() {
     setBanner(null);
-    if (!normalized) return setPhoneError('Numéro invalide. Exemple : 6XX XX XX XX');
+
+    if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+      return setEmailError("Adresse email invalide.");
+    }
 
     setBusy(true);
 
     // Mode démo : on ne peut se connecter qu'avec un compte créé sur cet appareil.
     if (!isBackendConfigured) {
-      const saved = await loadJSON<SavedRegistration | null>(STORAGE_KEYS.registration, null);
-      if (!saved || saved.phone !== normalized) {
+      const saved = await loadJSON<SavedRegistration | null>(
+        STORAGE_KEYS.registration,
+        null,
+      );
+      if (!saved || saved.email?.toLowerCase() !== normalized) {
         setBusy(false);
-        return setPhoneError('Aucun compte trouvé avec ce numéro.');
+        return setEmailError("Aucun compte trouvé avec cet email.");
       }
     }
 
-    const res = await sendOtp(normalized, { purpose: 'login' });
+    const res = await sendOtp(normalized, { purpose: "login" });
     setBusy(false);
     if (!res.ok) return setBanner(res.message);
 
-    setCode('');
+    setCode("");
     setCodeError(null);
     setCooldown(RESEND_DELAY);
-    setStep('code');
+    setStep("code");
   }
 
   async function resend() {
     if (cooldown > 0 || busy || !normalized) return;
     setBusy(true);
-    const res = await sendOtp(normalized, { purpose: 'login' });
+    const res = await sendOtp(normalized, { purpose: "login" });
     setBusy(false);
     if (!res.ok) return setBanner(res.message);
-    setCode('');
+    setCode("");
     setCodeError(null);
     setCooldown(RESEND_DELAY);
   }
@@ -95,86 +105,120 @@ export function LoginForm() {
   /* ---------- Étape 2 : vérifier le code ---------- */
   async function submitCode() {
     if (!normalized) return;
-    if (code.length < 6) return setCodeError('Saisis les 6 chiffres du code.');
+    if (code.length < 6) return setCodeError("Saisis les 6 chiffres du code.");
 
     setBusy(true);
-    const res = await verifyOtp(normalized, code);
+    const res = await verifyOtp(normalized, code, { purpose: "login" });
     if (!res.ok) {
       setBusy(false);
       return setCodeError(res.message);
     }
 
-    const saved = await loadJSON<SavedRegistration | null>(STORAGE_KEYS.registration, null);
-    if (saved && saved.phone === normalized) {
+    const saved = await loadJSON<SavedRegistration | null>(
+      STORAGE_KEYS.registration,
+      null,
+    );
+
+    // Déterminer le rôle : priorité au backend, sinon fallback local en mode démo
+    const role: Role =
+      (res.user?.role as Role | undefined) ??
+      (saved && saved.email?.toLowerCase() === normalized
+        ? ROLE_BY_TYPE[saved.type]
+        : "patient");
+
+    const status: string | undefined =
+      res.user?.status ??
+      (saved && saved.email?.toLowerCase() === normalized
+        ? saved.status
+        : undefined);
+
+    if (saved && saved.email?.toLowerCase() === normalized) {
       saveProfile({
         name: saved.name.trim(),
-        phone: normalized,
+        email: normalized,
         city: saved.city.trim(),
-        role: ROLE_BY_TYPE[saved.type],
+        role,
       });
     } else {
-      // TODO FastAPI : récupérer le vrai profil avec GET /me après la vérification.
-      saveProfile({ name: 'Mon compte', phone: normalized, city: '', role: 'patient' });
+      saveProfile({
+        name: res.user?.name?.trim() || "Mon compte",
+        email: normalized,
+        city: res.user?.city ?? "",
+        role,
+      });
     }
 
     setBusy(false);
-    router.replace('/');
+
+    // Pros en attente : on les envoie sur une page neutre (accueil) ou un écran dédié
+    if (status === "en_attente") {
+      router.replace("/");
+      return;
+    }
+
+    router.replace(routeForRole(role));
   }
 
   function next() {
     if (busy) return;
-    if (step === 'phone') requestCode();
+    if (step === "email") requestCode();
     else submitCode();
   }
 
-  function changeNumber() {
-    setStep('phone');
-    setCode('');
+  function changeEmail() {
+    setStep("email");
+    setCode("");
     setCodeError(null);
     setBanner(null);
   }
 
   return (
-    <View>
-      {step === 'phone' ? (
+    <LoginLayout step={step}>
+      {step === "email" ? (
         <>
           <AuthTitle>Content de te revoir</AuthTitle>
-          <AuthSub>Entre ton numéro de téléphone. Tu recevras un code de connexion par SMS.</AuthSub>
+          <AuthSub>
+            Entre ton adresse email. Tu recevras un code de connexion par email.
+          </AuthSub>
 
           <Field
-            label="Téléphone"
-            prefix="+237"
-            value={phone}
+            label="Email"
+            icon="mail-outline"
+            value={email}
             onChangeText={(v) => {
-              setPhone(v);
-              setPhoneError(undefined);
+              setEmail(v);
+              setEmailError(undefined);
               setBanner(null);
             }}
-            placeholder="6XX XX XX XX"
-            keyboardType="phone-pad"
+            placeholder="toi@exemple.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
             returnKeyType="go"
             onSubmitEditing={next}
-            error={phoneError}
+            error={emailError}
           />
 
-          {phoneError?.startsWith('Aucun compte') ? (
+          {emailError?.startsWith("Aucun compte") ? (
             <Pressable
               accessibilityRole="link"
               onPress={() => router.push(ROUTES.register)}
               style={styles.inlineLink}
             >
-              <Text style={styles.linkText}>Créer un compte avec ce numéro</Text>
+              <Text style={styles.linkText}>
+                Créer un compte avec cet email
+              </Text>
             </Pressable>
           ) : null}
         </>
       ) : (
         <>
           <AuthTitle>Saisis le code</AuthTitle>
-          <AuthSub>Un code à 6 chiffres a été envoyé par SMS.</AuthSub>
+          <AuthSub>Un code à 6 chiffres a été envoyé par email.</AuthSub>
 
-          <View style={styles.phoneBadge}>
-            <Ionicons name="chatbubble-ellipses" size={16} color={colors.primary} />
-            <Text style={styles.phoneText}>{formatPhone(normalized)}</Text>
+          <View style={styles.emailBadge}>
+            <Ionicons name="mail" size={16} color={colors.primary} />
+            <Text style={styles.emailText}>{normalized}</Text>
           </View>
 
           <OtpInput
@@ -192,13 +236,19 @@ export function LoginForm() {
           ) : null}
 
           <View style={styles.codeLinks}>
-            <Pressable accessibilityRole="button" disabled={cooldown > 0 || busy} onPress={resend}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={cooldown > 0 || busy}
+              onPress={resend}
+            >
               <Text style={[styles.linkText, cooldown > 0 && styles.linkOff]}>
-                {cooldown > 0 ? `Renvoyer le code dans ${cooldown} s` : 'Renvoyer le code'}
+                {cooldown > 0
+                  ? `Renvoyer le code dans ${cooldown} s`
+                  : "Renvoyer le code"}
               </Text>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={changeNumber}>
-              <Text style={styles.linkText}>Changer de numéro</Text>
+            <Pressable accessibilityRole="button" onPress={changeEmail}>
+              <Text style={styles.linkText}>Changer d’email</Text>
             </Pressable>
           </View>
 
@@ -216,52 +266,41 @@ export function LoginForm() {
 
       <View style={styles.action}>
         <Button
-          label={step === 'phone' ? 'Recevoir le code' : 'Se connecter'}
+          label={step === "email" ? "Recevoir le code" : "Se connecter"}
           onPress={next}
           loading={busy}
-          disabled={busy || (step === 'code' && code.length < 6)}
+          disabled={busy || (step === "code" && code.length < 6)}
         />
       </View>
-
-      <Pressable
-        accessibilityRole="link"
-        onPress={() => router.push(ROUTES.register)}
-        style={styles.registerLink}
-      >
-        <Text style={styles.registerText}>Pas encore de compte ? Créer un compte</Text>
-      </Pressable>
-    </View>
+    </LoginLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  phoneBadge: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
+  emailBadge: {
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
     backgroundColor: colors.primarySoft,
   },
-  phoneText: { ...font.small, fontWeight: '700', color: colors.primary },
-  centered: { alignItems: 'center' },
+  emailText: { ...font.small, fontWeight: "700", color: colors.primary },
+  centered: { alignItems: "center" },
 
   codeLinks: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: space.md,
     marginTop: space.lg,
   },
-  inlineLink: { alignSelf: 'flex-start', paddingVertical: space.sm },
-  linkText: { ...font.small, fontWeight: '700', color: colors.primary },
-  linkOff: { color: colors.muted, fontWeight: '500' },
+  inlineLink: { alignSelf: "flex-start", paddingVertical: space.sm },
+  linkText: { ...font.small, fontWeight: "700", color: colors.primary },
+  linkOff: { color: colors.muted, fontWeight: "500" },
 
   banner: { marginTop: space.lg },
   action: { marginTop: space.xl },
-
-  registerLink: { alignSelf: 'center', paddingVertical: space.lg, marginTop: space.sm },
-  registerText: { ...font.small, fontWeight: '700', color: colors.primary },
 });

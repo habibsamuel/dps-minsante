@@ -1,18 +1,26 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-import { Button } from '@/components/ui';
-import { AuthSub, AuthTitle } from '@/components/layout/AuthShell';
+import { AuthSub, AuthTitle } from "@/components/layout/AuthShell";
+import { Button } from "@/components/ui";
 import {
   ACCOUNT_TYPES,
   DEMO_CODE,
   FOSA_KINDS,
-  LICENSE_LABEL,
-  PROFESSIONS,
   isBackendConfigured,
   isPro,
+  LICENSE_LABEL,
+  PROFESSIONS,
   sendOtp,
   stepLabel,
   stepsFor,
@@ -22,64 +30,90 @@ import {
   type FieldErrors,
   type RegisterData,
   type StepId,
-} from '@/lib/auth';
-import type { IconName } from '@/lib/navigation';
-import { saveJSON, STORAGE_KEYS } from '@/lib/storage';
-import { useTriage, type Role } from '@/store';
-import { colors, font, space } from '@/theme';
+} from "@/lib/auth";
+import type { IconName } from "@/lib/navigation";
+import { saveJSON, STORAGE_KEYS } from "@/lib/storage";
+import { useTriage, type Role } from "@/store";
+import { colors, font, space } from "@/theme";
 
-import { ChipGroup, Checkbox, ChoiceCard, ErrorText, Field, InfoNote, OtpInput } from './fields';
-import { Stepper } from './Stepper';
+import {
+  Checkbox,
+  ChipGroup,
+  ChoiceCard,
+  ErrorText,
+  Field,
+  InfoNote,
+  LocationField,
+  OtpInput,
+} from "./fields";
+import { RegisterLayout } from "./RegisterLayout";
 
-const NATIVE = Platform.OS !== 'web';
+const NATIVE = Platform.OS !== "web";
 const RESEND_DELAY = 30;
 
-// À étendre dans le store : type Role = 'patient' | 'medecin' | 'pharmacie' | 'fosa'
 const ROLE_BY_TYPE: Record<AccountType, Role> = {
-  patient: 'patient',
-  praticien: 'medecin',
-  pharmacie: 'pharmacie' as Role,
-  fosa: 'fosa' as Role,
+  patient: "patient",
+  praticien: "medecin",
+  pharmacie: "pharmacie" as Role,
+  fosa: "fosa" as Role,
 };
 
 const TYPE_ICON: Record<AccountType, IconName> = {
-  patient: 'person-outline',
-  praticien: 'medkit-outline',
-  pharmacie: 'medical-outline',
-  fosa: 'business-outline',
+  patient: "person-outline",
+  praticien: "medkit-outline",
+  pharmacie: "medical-outline",
+  fosa: "business-outline",
 };
 
 const EMPTY: RegisterData = {
-  type: 'patient',
-  name: '',
-  email: '',
-  city: '',
+  type: "patient",
+  name: "",
+  email: "",
+  city: "",
   acceptedTerms: false,
 };
 
-function copyFor(step: StepId, type: AccountType): { title: string; sub: string } {
-  if (step === 'type') {
+function copyFor(
+  step: StepId,
+  type: AccountType,
+): { title: string; sub: string } {
+  if (step === "type") {
     return {
-      title: 'Quel est ton profil ?',
-      sub: 'Choisis le type de compte qui te correspond. Les étapes s’adaptent à ton choix.',
+      title: "Quel est ton profil ?",
+      sub: "Choisis le type de compte qui te correspond. Les étapes s’adaptent à ton choix.",
     };
   }
-  if (step === 'identity') {
-    return type === 'pharmacie' || type === 'fosa'
-      ? { title: 'Le responsable du compte', sub: 'Qui gère le compte au nom de l’établissement ?' }
-      : { title: 'Faisons connaissance', sub: 'Ces informations servent à créer ton compte.' };
+  if (step === "identity") {
+    return type === "pharmacie" || type === "fosa"
+      ? {
+          title: "Le responsable du compte",
+          sub: "Qui gère le compte au nom de l’établissement ?",
+        }
+      : {
+          title: "Faisons connaissance",
+          sub: "Ces informations servent à créer ton compte.",
+        };
   }
-  if (step === 'pro') {
-    if (type === 'praticien') {
-      return { title: 'Ton exercice', sub: 'Ces informations seront vérifiées par la DPS.' };
+  if (step === "pro") {
+    if (type === "praticien") {
+      return {
+        title: "Ton exercice",
+        sub: "Ces informations seront vérifiées par la DPS.",
+      };
     }
-    return type === 'pharmacie'
-      ? { title: 'Ta pharmacie', sub: 'Les patients pourront te trouver près de chez eux.' }
-      : { title: 'Ta formation sanitaire', sub: 'Les patients pourront te trouver près de chez eux.' };
+    return type === "pharmacie"
+      ? {
+          title: "Ta pharmacie",
+          sub: "Les patients pourront te trouver près de chez eux.",
+        }
+      : {
+          title: "Ta formation sanitaire",
+          sub: "Les patients pourront te trouver près de chez eux.",
+        };
   }
   return {
-    title: 'Vérifie ton email',
-    sub: 'Saisis le code à 6 chiffres reçu par email.',
+    title: "Vérifie ton email",
+    sub: "Saisis le code à 6 chiffres reçu par email.",
   };
 }
 
@@ -87,7 +121,13 @@ function copyFor(step: StepId, type: AccountType): { title: string; sub: string 
 /*  Transition entre étapes                                            */
 /* ------------------------------------------------------------------ */
 
-function StepView({ stepKey, children }: { stepKey: string; children: ReactNode }) {
+function StepView({
+  stepKey,
+  children,
+}: {
+  stepKey: string;
+  children: ReactNode;
+}) {
   const [anim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -104,7 +144,14 @@ function StepView({ stepKey, children }: { stepKey: string; children: ReactNode 
     <Animated.View
       style={{
         opacity: anim,
-        transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
+        transform: [
+          {
+            translateY: anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [14, 0],
+            }),
+          },
+        ],
       }}
     >
       {children}
@@ -124,7 +171,7 @@ export function RegisterForm() {
   const [index, setIndex] = useState(0);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -132,10 +179,10 @@ export function RegisterForm() {
 
   const steps = stepsFor(form.type);
   const stepId = steps[index];
-  const verifyIndex = steps.indexOf('verify');
+  const verifyIndex = steps.indexOf("verify");
   const beforeVerify = index === verifyIndex - 1;
   const pro = isPro(form.type);
-  const organisation = form.type === 'pharmacie' || form.type === 'fosa';
+  const organisation = form.type === "pharmacie" || form.type === "fosa";
   const copy = copyFor(stepId, form.type);
 
   useEffect(() => {
@@ -144,7 +191,10 @@ export function RegisterForm() {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
-  const set = <K extends keyof RegisterData>(key: K, value: RegisterData[K]) => {
+  const set = <K extends keyof RegisterData>(
+    key: K,
+    value: RegisterData[K],
+  ) => {
     setBanner(null);
     setErrors((prev) => {
       if (!prev[key]) return prev;
@@ -155,7 +205,6 @@ export function RegisterForm() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  /** Changer de profil repart d'une base propre (on garde nom, email, ville). */
   const chooseType = (type: AccountType) => {
     setErrors({});
     setForm((prev) => ({
@@ -172,7 +221,7 @@ export function RegisterForm() {
     const res = await sendOtp(form.email.trim(), { ...form });
     setBusy(false);
     if (!res.ok) return setBanner(res.message);
-    setCode('');
+    setCode("");
     setCodeError(null);
     setCooldown(RESEND_DELAY);
     setIndex(verifyIndex);
@@ -184,13 +233,13 @@ export function RegisterForm() {
     const res = await sendOtp(form.email.trim(), { ...form });
     setBusy(false);
     if (!res.ok) return setBanner(res.message);
-    setCode('');
+    setCode("");
     setCodeError(null);
     setCooldown(RESEND_DELAY);
   }
 
   async function submitCode() {
-    if (code.length < 6) return setCodeError('Saisis les 6 chiffres du code.');
+    if (code.length < 6) return setCodeError("Saisis les 6 chiffres du code.");
     setBusy(true);
     const email = form.email.trim();
     const res = await verifyOtp(email, code);
@@ -201,7 +250,7 @@ export function RegisterForm() {
     await saveJSON(STORAGE_KEYS.registration, {
       ...form,
       email,
-      status: pro ? 'en_attente' : 'actif',
+      status: pro ? "en_attente" : "actif",
     });
     saveProfile({
       name: form.name.trim(),
@@ -215,7 +264,7 @@ export function RegisterForm() {
 
   async function next() {
     setBanner(null);
-    if (stepId === 'verify') return submitCode();
+    if (stepId === "verify") return submitCode();
 
     const found = validateStep(stepId, form, beforeVerify);
     if (Object.keys(found).length > 0) return setErrors(found);
@@ -232,41 +281,54 @@ export function RegisterForm() {
     setIndex((i) => Math.max(0, i - 1));
   }
 
+  const stepLabels = steps.map((id) => ({
+    id,
+    label: stepLabel(id, form.type),
+  }));
+
   /* ---------- Écran final ---------- */
   if (done) {
-    const firstName = form.name.trim().split(' ')[0];
+    const firstName = form.name.trim().split(" ")[0];
     return (
-      <View style={styles.success}>
-        <View style={styles.successIcon}>
-          <Ionicons name={pro ? 'time' : 'checkmark'} size={38} color="#FFFFFF" />
+      <RegisterLayout stepLabels={stepLabels} currentStep={steps.length}>
+        <View style={styles.success}>
+          <View style={styles.successIcon}>
+            <Ionicons
+              name={pro ? "time" : "checkmark"}
+              size={38}
+              color="#FFFFFF"
+            />
+          </View>
+          <AuthTitle>{pro ? "Demande envoyée" : "Compte créé"}</AuthTitle>
+          <AuthSub>
+            {pro
+              ? "Ton compte sera activé après vérification de tes informations par la DPS."
+              : `Bienvenue, ${firstName}. Tu peux dès maintenant faire ta première évaluation.`}
+          </AuthSub>
+          <Button
+            label="Aller à l’accueil"
+            onPress={() => router.replace("/")}
+          />
         </View>
-        <AuthTitle>{pro ? 'Demande envoyée' : 'Compte créé'}</AuthTitle>
-        <AuthSub>
-          {pro
-            ? 'Ton compte sera activé après vérification de tes informations par la DPS.'
-            : `Bienvenue, ${firstName}. Tu peux dès maintenant faire ta première évaluation.`}
-        </AuthSub>
-        <Button label="Aller à l’accueil" onPress={() => router.replace('/')} />
-      </View>
+      </RegisterLayout>
     );
   }
 
   const primaryLabel =
-    stepId === 'verify' ? 'Créer mon compte' : beforeVerify ? 'Recevoir le code' : 'Continuer';
+    stepId === "verify"
+      ? "Créer mon compte"
+      : beforeVerify
+        ? "Recevoir le code"
+        : "Continuer";
 
   return (
-    <View>
-      <Stepper
-        steps={steps.map((id) => ({ id, label: stepLabel(id, form.type) }))}
-        current={index}
-      />
-
+    <RegisterLayout stepLabels={stepLabels} currentStep={index}>
       <StepView stepKey={`${form.type}-${stepId}`}>
         <AuthTitle>{copy.title}</AuthTitle>
         <AuthSub>{copy.sub}</AuthSub>
 
         {/* ---------- Profil ---------- */}
-        {stepId === 'type' ? (
+        {stepId === "type" ? (
           <View style={styles.grid}>
             {ACCOUNT_TYPES.map((option) => (
               <ChoiceCard
@@ -282,13 +344,13 @@ export function RegisterForm() {
         ) : null}
 
         {/* ---------- Identité ---------- */}
-        {stepId === 'identity' ? (
+        {stepId === "identity" ? (
           <View>
             <Field
-              label={organisation ? 'Nom du responsable' : 'Nom complet'}
+              label={organisation ? "Nom du responsable" : "Nom complet"}
               icon="person-outline"
               value={form.name}
-              onChangeText={(v) => set('name', v)}
+              onChangeText={(v) => set("name", v)}
               placeholder="Ex. Habib Samuel"
               autoCapitalize="words"
               error={errors.name}
@@ -297,7 +359,7 @@ export function RegisterForm() {
               label="Email"
               icon="mail-outline"
               value={form.email}
-              onChangeText={(v) => set('email', v)}
+              onChangeText={(v) => set("email", v)}
               placeholder="toi@exemple.com"
               keyboardType="email-address"
               autoCapitalize="none"
@@ -305,37 +367,39 @@ export function RegisterForm() {
               error={errors.email}
               hint="Tu recevras un code de vérification par email."
             />
-            <Field
+            <LocationField
               label="Ville"
-              icon="location-outline"
               value={form.city}
-              onChangeText={(v) => set('city', v)}
-              placeholder="Douala, Yaoundé…"
-              autoCapitalize="words"
+              onChangeText={(v) => set("city", v)}
+              onLocationFound={(coords) => {
+                set("latitude", coords.latitude);
+                set("longitude", coords.longitude);
+              }}
               error={errors.city}
+              hint="Saisis ta ville ou utilise ta position actuelle."
             />
           </View>
         ) : null}
 
         {/* ---------- Exercice / Établissement ---------- */}
-        {stepId === 'pro' ? (
+        {stepId === "pro" ? (
           <View>
-            {form.type === 'praticien' ? (
+            {form.type === "praticien" ? (
               <>
                 <ChipGroup
                   label="Profession"
                   options={PROFESSIONS}
                   value={form.profession}
-                  onChange={(v) => set('profession', v)}
+                  onChange={(v) => set("profession", v)}
                   error={errors.profession}
                 />
-                {form.profession === 'medecin' ? (
+                {form.profession === "medecin" ? (
                   <Field
                     label="Spécialité"
                     icon="ribbon-outline"
                     optional
-                    value={form.specialty ?? ''}
-                    onChangeText={(v) => set('specialty', v)}
+                    value={form.specialty ?? ""}
+                    onChangeText={(v) => set("specialty", v)}
                     placeholder="Généraliste, pédiatre…"
                   />
                 ) : null}
@@ -343,8 +407,8 @@ export function RegisterForm() {
                   label="Structure d’exercice"
                   icon="business-outline"
                   optional
-                  value={form.structure ?? ''}
-                  onChangeText={(v) => set('structure', v)}
+                  value={form.structure ?? ""}
+                  onChangeText={(v) => set("structure", v)}
                   placeholder="Hôpital, clinique, cabinet…"
                 />
               </>
@@ -353,26 +417,30 @@ export function RegisterForm() {
             {organisation ? (
               <>
                 <Field
-                  label={form.type === 'pharmacie' ? 'Nom de la pharmacie' : 'Nom de l’établissement'}
+                  label={
+                    form.type === "pharmacie"
+                      ? "Nom de la pharmacie"
+                      : "Nom de l’établissement"
+                  }
                   icon="storefront-outline"
-                  value={form.establishment ?? ''}
-                  onChangeText={(v) => set('establishment', v)}
+                  value={form.establishment ?? ""}
+                  onChangeText={(v) => set("establishment", v)}
                   error={errors.establishment}
                 />
-                {form.type === 'fosa' ? (
+                {form.type === "fosa" ? (
                   <ChipGroup
                     label="Type de formation sanitaire"
                     options={FOSA_KINDS}
                     value={form.fosaKind}
-                    onChange={(v) => set('fosaKind', v)}
+                    onChange={(v) => set("fosaKind", v)}
                     error={errors.fosaKind}
                   />
                 ) : null}
                 <Field
                   label="Quartier / adresse"
                   icon="location-outline"
-                  value={form.address ?? ''}
-                  onChangeText={(v) => set('address', v)}
+                  value={form.address ?? ""}
+                  onChangeText={(v) => set("address", v)}
                   placeholder="Ex. Bastos, rue 1.234"
                   error={errors.address}
                 />
@@ -380,34 +448,36 @@ export function RegisterForm() {
             ) : null}
 
             <Field
-              label={LICENSE_LABEL[form.type as Exclude<AccountType, 'patient'>]}
+              label={
+                LICENSE_LABEL[form.type as Exclude<AccountType, "patient">]
+              }
               icon="document-text-outline"
-              value={form.licenseNumber ?? ''}
-              onChangeText={(v) => set('licenseNumber', v)}
+              value={form.licenseNumber ?? ""}
+              onChangeText={(v) => set("licenseNumber", v)}
               autoCapitalize="characters"
               error={errors.licenseNumber}
             />
             <InfoNote>
-              Ton compte sera visible par les patients après vérification de ces informations par la
-              DPS.
+              Ton compte sera visible par les patients après vérification de ces
+              informations par la DPS.
             </InfoNote>
           </View>
         ) : null}
 
-        {/* ---------- Conditions (étape juste avant le code) ---------- */}
+        {/* ---------- Conditions ---------- */}
         {beforeVerify ? (
           <Checkbox
             checked={form.acceptedTerms}
-            onToggle={() => set('acceptedTerms', !form.acceptedTerms)}
+            onToggle={() => set("acceptedTerms", !form.acceptedTerms)}
             error={errors.acceptedTerms}
           >
-            J’accepte le traitement de mes données de santé pour l’orientation et la
-            téléconsultation.
+            J’accepte le traitement de mes données de santé pour l’orientation
+            et la téléconsultation.
           </Checkbox>
         ) : null}
 
         {/* ---------- Vérification ---------- */}
-        {stepId === 'verify' ? (
+        {stepId === "verify" ? (
           <View>
             <View style={styles.emailBadge}>
               <Ionicons name="mail" size={16} color={colors.primary} />
@@ -434,8 +504,12 @@ export function RegisterForm() {
               onPress={resend}
               style={styles.resend}
             >
-              <Text style={[styles.resendText, cooldown > 0 && styles.resendOff]}>
-                {cooldown > 0 ? `Renvoyer le code dans ${cooldown} s` : 'Renvoyer le code'}
+              <Text
+                style={[styles.resendText, cooldown > 0 && styles.resendOff]}
+              >
+                {cooldown > 0
+                  ? `Renvoyer le code dans ${cooldown} s`
+                  : "Renvoyer le code"}
               </Text>
             </Pressable>
 
@@ -452,7 +526,6 @@ export function RegisterForm() {
         </View>
       ) : null}
 
-      {/* ---------- Navigation ---------- */}
       <View style={styles.actions}>
         {index > 0 ? (
           <View style={styles.back}>
@@ -464,60 +537,51 @@ export function RegisterForm() {
             label={primaryLabel}
             onPress={next}
             loading={busy}
-            disabled={busy || (stepId === 'verify' && code.length < 6)}
+            disabled={busy || (stepId === "verify" && code.length < 6)}
           />
         </View>
       </View>
-
-      {index === 0 ? (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => router.push('/auth/login')}
-          style={styles.loginLink}
-        >
-          <Text style={styles.loginText}>Déjà un compte ? Se connecter</Text>
-        </Pressable>
-      ) : null}
-    </View>
+    </RegisterLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
 
   emailBadge: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
     backgroundColor: colors.primarySoft,
   },
-  emailText: { ...font.small, fontWeight: '700', color: colors.primary },
-  centered: { alignItems: 'center' },
-  resend: { alignSelf: 'center', paddingVertical: space.md, marginTop: space.sm },
-  resendText: { ...font.small, fontWeight: '700', color: colors.primary },
-  resendOff: { color: colors.muted, fontWeight: '500' },
+  emailText: { ...font.small, fontWeight: "700", color: colors.primary },
+  centered: { alignItems: "center" },
+  resend: {
+    alignSelf: "center",
+    paddingVertical: space.md,
+    marginTop: space.sm,
+  },
+  resendText: { ...font.small, fontWeight: "700", color: colors.primary },
+  resendOff: { color: colors.muted, fontWeight: "500" },
 
   banner: { marginTop: space.lg },
 
-  actions: { flexDirection: 'row', gap: space.md, marginTop: space.xl },
+  actions: { flexDirection: "row", gap: space.md, marginTop: space.xl },
   back: { flex: 1 },
   next: { flex: 2 },
 
-  loginLink: { alignSelf: 'center', paddingVertical: space.lg, marginTop: space.sm },
-  loginText: { ...font.small, fontWeight: '700', color: colors.primary },
-
-  success: { alignItems: 'flex-start', paddingTop: space.lg },
+  success: { alignItems: "flex-start", paddingTop: space.lg },
   successIcon: {
     width: 72,
     height: 72,
     borderRadius: 36,
     backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: space.lg,
   },
 });

@@ -1,10 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   useWindowDimensions,
@@ -19,6 +21,10 @@ import { questions } from "@/lib/triage";
 import { useTriage } from "@/store";
 import { colors, font, radius, shadow, space } from "@/theme";
 
+/* ------------------------------------------------------------------ */
+/*  Helpers                                                            */
+/* ------------------------------------------------------------------ */
+
 function greeting(): string {
   const hour = new Date().getHours();
   if (hour < 12) return "Bonjour";
@@ -32,14 +38,20 @@ const STEPS = [
   { n: "3", title: "Tu es orienté", text: "Vers le bon médecin." },
 ] as const;
 
-const WIDE_MIN = 900;
+const WIDE_MIN = 1000;
+
+/* ------------------------------------------------------------------ */
+/*  Écran                                                              */
+/* ------------------------------------------------------------------ */
 
 export default function HomeScreen() {
   const router = useRouter();
   const { profile, history, result } = useTriage();
   const { width } = useWindowDimensions();
   const isWide = width >= WIDE_MIN;
+
   const firstName = profile?.name?.trim().split(" ")[0] ?? "";
+  const role = profile?.role;
 
   const pendingCount = history.filter((h) => h.status === "envoyee").length;
   const showContext = !!result && result.level !== "surveillance";
@@ -49,14 +61,63 @@ export default function HomeScreen() {
   return (
     <Master>
       <View style={styles.container}>
-        <T style={styles.greeting}>
-          {`${greeting()}${firstName ? `, ${firstName}` : ""}`}
-        </T>
-        <T style={styles.headline}>Comment te sens-tu aujourd’hui ?</T>
-        <T style={styles.lede}>
-          Quelques questions courtes pour t’orienter vers le bon soin.
-        </T>
+        {/* ---- En-tête ---- */}
+        <View style={styles.heroTop}>
+          <View style={{ flex: 1 }}>
+            <T style={styles.greeting}>
+              {`${greeting()}${firstName ? `, ${firstName}` : ""}`}
+            </T>
+            <T style={styles.headline}>
+              {role === "medecin" || role === "admin"
+                ? "Le réseau santé, sous contrôle."
+                : role === "pharmacie"
+                  ? "Votre officine, connectée."
+                  : role === "fosa"
+                    ? "Votre formation sanitaire, visible."
+                    : "Comment te sens-tu aujourd’hui ?"}
+            </T>
+            <T style={styles.lede}>
+              {role === "medecin" || role === "admin"
+                ? "Suivez les indicateurs, validez les comptes pros et publiez les campagnes."
+                : role === "pharmacie"
+                  ? "Recevez les orientations patients et signalez les disponibilités."
+                  : role === "fosa"
+                    ? "Recevez les patients orientés et publiez vos services."
+                    : "Quelques questions courtes pour t’orienter vers le bon soin."}
+            </T>
+          </View>
 
+          {profile ? (
+            <View style={styles.roleBadge}>
+              <Ionicons
+                name={
+                  role === "medecin" || role === "admin"
+                    ? "medkit"
+                    : role === "pharmacie"
+                      ? "medical"
+                      : role === "fosa"
+                        ? "business"
+                        : "person"
+                }
+                size={14}
+                color={colors.primary}
+              />
+              <T style={styles.roleBadgeText}>
+                {role === "medecin"
+                  ? "Médecin"
+                  : role === "admin"
+                    ? "Admin"
+                    : role === "pharmacie"
+                      ? "Pharmacie"
+                      : role === "fosa"
+                        ? "FOSA"
+                        : "Patient"}
+              </T>
+            </View>
+          ) : null}
+        </View>
+
+        {/* ---- Bandeau d'alerte ---- */}
         {showContext ? (
           <Pressable
             onPress={() => router.push("/resultat")}
@@ -85,10 +146,19 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
-        {/* Hero */}
+        {/* ---- Grille principale ---- */}
         <View style={[styles.heroGrid, isWide && styles.heroGridWide]}>
-          <View style={[styles.hero, isWide && styles.heroWide]}>
-            <T style={styles.heroEyebrow}>PRÉ-CONSULTATION</T>
+          {/* Bloc principal en dégradé */}
+          <LinearGradient
+            colors={["#0F5C4A", "#0B4A3B"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.hero, isWide && styles.heroWide]}
+          >
+            <View style={styles.heroEyebrowRow}>
+              <View style={styles.heroEyebrowDot} />
+              <T style={styles.heroEyebrow}>PRÉ-CONSULTATION</T>
+            </View>
             <T style={styles.heroTitle}>Faire le point en 2 minutes</T>
             <T style={styles.heroText}>
               {`${questions.length} questions simples. Aucun compte requis pour commencer.`}
@@ -103,14 +173,14 @@ export default function HomeScreen() {
               ]}
             >
               <T style={styles.heroCtaText}>Commencer l’évaluation</T>
-              <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+              <Ionicons name="arrow-forward" size={16} color={colors.primary} />
             </Pressable>
 
             <T style={styles.heroNote}>
               Ce n’est pas un diagnostic. En cas de danger immédiat, va au
               centre de santé le plus proche.
             </T>
-          </View>
+          </LinearGradient>
 
           {/* Liens rapides */}
           <View style={[styles.side, isWide && styles.sideWide]}>
@@ -149,7 +219,7 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Aperçu santé */}
+        {/* ---- Articles ---- */}
         <View style={styles.sectionHeader}>
           <T style={styles.sectionTitle}>À lire sur la santé</T>
           <Pressable
@@ -174,8 +244,10 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        {/* Roadmap */}
-        <T style={styles.sectionTitle}>Comment ça marche</T>
+        {/* ---- Roadmap ---- */}
+        <View style={styles.sectionHeader}>
+          <T style={styles.sectionTitle}>Comment ça marche</T>
+        </View>
         <View style={styles.roadmapRow}>
           {STEPS.map((step, i) => (
             <Fragment key={step.n}>
@@ -195,7 +267,7 @@ export default function HomeScreen() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Ligne d'action rapide                                              */
+/*  Composants                                                         */
 /* ------------------------------------------------------------------ */
 
 function QuickLink({
@@ -238,10 +310,6 @@ function QuickLink({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Carte article compacte                                             */
-/* ------------------------------------------------------------------ */
-
 function ArticleMini({
   article,
   onPress,
@@ -270,10 +338,6 @@ function ArticleMini({
     </Pressable>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/*  Étape de roadmap                                                   */
-/* ------------------------------------------------------------------ */
 
 function RoadmapStep({
   step,
@@ -413,12 +477,19 @@ function RoadmapConnector({ index }: { index: number }) {
 const styles = StyleSheet.create({
   container: {
     width: "100%",
-    maxWidth: 1000,
+    maxWidth: 1240,
     alignSelf: "center",
-    paddingHorizontal: space.sm,
+    paddingHorizontal: space.lg,
     paddingTop: space.sm,
   },
 
+  /* ---- En-tête ---- */
+  heroTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: space.md,
+  },
   greeting: {
     ...font.small,
     color: colors.muted,
@@ -431,6 +502,24 @@ const styles = StyleSheet.create({
     color: colors.inkSoft,
     marginTop: space.sm,
     marginBottom: space.xl,
+  },
+  roleBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginTop: space.sm,
+  },
+  roleBadgeText: {
+    ...font.small,
+    fontWeight: "700",
+    color: colors.primary,
+    fontSize: 12,
   },
 
   contextBanner: {
@@ -446,21 +535,50 @@ const styles = StyleSheet.create({
   contextBannerUrgent: { backgroundColor: colors.dangerSoft },
   contextText: { ...font.small, flex: 1, color: colors.ink },
 
+  /* ---- Grille principale ---- */
   heroGrid: { gap: space.lg },
   heroGridWide: { flexDirection: "row", alignItems: "stretch", gap: space.lg },
 
   hero: {
     borderRadius: radius.lg,
     padding: space.xl,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-    ...shadow.soft,
+    ...shadow.card,
+    overflow: "hidden",
+    ...(Platform.OS === "web"
+      ? ({ boxShadow: "0 20px 50px rgba(15,92,74,0.25)" } as any)
+      : {}),
   },
   heroWide: { flex: 3, justifyContent: "space-between" },
-  heroEyebrow: { ...font.label, color: colors.primary },
-  heroTitle: { ...font.h2, color: colors.ink, marginTop: space.sm },
-  heroText: { ...font.body, color: colors.inkSoft, marginTop: space.xs },
+
+  heroEyebrowRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: space.sm,
+  },
+  heroEyebrowDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#7FE0C4",
+  },
+  heroEyebrow: {
+    ...font.label,
+    color: "rgba(255,255,255,0.85)",
+    letterSpacing: 1.2,
+    fontSize: 11,
+  },
+
+  heroTitle: {
+    ...font.h2,
+    color: "#FFFFFF",
+    marginTop: space.xs,
+  },
+  heroText: {
+    ...font.body,
+    color: "rgba(255,255,255,0.85)",
+    marginTop: space.xs,
+  },
   heroCta: {
     flexDirection: "row",
     alignItems: "center",
@@ -469,22 +587,22 @@ const styles = StyleSheet.create({
     marginTop: space.lg,
     paddingVertical: 14,
     borderRadius: radius.md,
-    backgroundColor: colors.primary,
+    backgroundColor: "#FFFFFF",
   },
   heroCtaPressed: { opacity: 0.92 },
   heroCtaText: {
     fontFamily: "Comfortaa_700Bold",
     fontSize: 15,
-    color: "#FFFFFF",
+    color: colors.primary,
   },
   heroNote: {
     ...font.small,
     fontSize: 12,
-    color: colors.muted,
+    color: "rgba(255,255,255,0.75)",
     marginTop: space.lg,
     paddingTop: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.line,
+    borderTopColor: "rgba(255,255,255,0.25)",
     lineHeight: 18,
   },
 
@@ -536,7 +654,7 @@ const styles = StyleSheet.create({
     fontFamily: "Comfortaa_600SemiBold",
   },
 
-  /* Section articles */
+  /* ---- Sections ---- */
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -560,6 +678,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.primary,
   },
+
   articles: { gap: space.md },
   articlesWide: { flexDirection: "row" },
   articleCard: {
@@ -587,7 +706,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  /* Roadmap */
+  /* ---- Roadmap ---- */
   roadmapRow: { flexDirection: "row", alignItems: "flex-start" },
   stepColumn: { flex: 1, alignItems: "center" },
   stepContent: { alignItems: "center" },

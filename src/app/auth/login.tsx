@@ -1,11 +1,11 @@
-import { AuthCard } from '@/components/auth/AuthCard';
-import { LoginForm } from '@/components/auth/LoginForm';
-import { Master } from '@/components/layout';
+import { AuthCard } from "@/components/auth/AuthCard";
+import { LoginForm } from "@/components/auth/LoginForm";
+import { Master } from "@/components/layout";
 
 export default function LoginScreen() {
   return (
     <Master title="Connexion">
-      <AuthCard maxWidth={460}>
+      <AuthCard maxWidth={1000}>
         <LoginForm />
       </AuthCard>
     </Master>

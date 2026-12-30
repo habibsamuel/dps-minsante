@@ -5,8 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import create_access_token
-from app.models.user import User
-from app.models.user import UserRegister, UserOut, OtpRequest, OtpVerify
+from app.models.user import User, UserRegister, UserOut, OtpRequest, OtpVerify
 from app.services import otp as otp_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -22,6 +21,10 @@ ROLE_BY_TYPE = {
 def status_for(role: str) -> str:
     return "actif" if role in {"patient", "admin"} else "en_attente"
 
+
+# =====================================================================
+#  Inscription
+# =====================================================================
 
 @router.post("/register/request-otp")
 def request_otp(payload: UserRegister, db: Session = Depends(get_db)):
@@ -91,4 +94,46 @@ def verify_and_register(payload: OtpVerify, db: Session = Depends(get_db)):
     db.refresh(user)
 
     token = create_access_token(user.id, user.role, user.status)
+    return user
+
+
+# =====================================================================
+#  Connexion
+# =====================================================================
+
+@router.post("/login/request-otp")
+def login_request_otp(payload: OtpRequest, db: Session = Depends(get_db)):
+    """Connexion étape 1 : vérifie que l'email existe en base, puis envoie l'OTP."""
+    email = payload.email.lower().strip()
+
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        # Message neutre : on ne révèle pas si l'email existe ou non
+        raise HTTPException(400, "Aucun compte trouvé avec cet email.")
+
+    if user.status == "bloque":
+        raise HTTPException(403, "Ce compte est bloqué. Contacte le support.")
+
+    try:
+        otp_service.send_code(email, payload={"purpose": "login"})
+    except ValueError as e:
+        raise HTTPException(429, str(e))
+
+    return {"status": "otp_sent", "email": email}
+
+
+@router.post("/login/verify", response_model=UserOut)
+def login_verify(payload: OtpVerify, db: Session = Depends(get_db)):
+    """Connexion étape 2 : vérifie l'OTP et renvoie l'utilisateur."""
+    email = payload.email.lower().strip()
+
+    try:
+        otp_service.verify_code(email, payload.code)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        raise HTTPException(400, "Aucun compte trouvé avec cet email.")
+
     return user

@@ -14,6 +14,9 @@ export type RegisterData = {
   name: string;
   email: string;
   city: string;
+  /** Coordonnées GPS si l'utilisateur a utilisé la géolocalisation. */
+  latitude?: number;
+  longitude?: number;
   /** Praticien */
   profession?: Profession;
   specialty?: string;
@@ -135,7 +138,7 @@ export function validateInfos(f: RegisterData): string | null {
 }
 
 /* ------------------------------------------------------------------ */
-/*  OTP (email pour inscription, téléphone pour connexion)             */
+/*  OTP (email pour inscription ET connexion)                          */
 /* ------------------------------------------------------------------ */
 
 export const DEMO_CODE = "123456";
@@ -147,13 +150,41 @@ export const isBackendConfigured = Boolean(process.env.EXPO_PUBLIC_API_URL);
 type SendResult = { ok: true } | { ok: false; message: string };
 type VerifyResult = { ok: true; user?: any } | { ok: false; message: string };
 
-/** Purpose pour la connexion par téléphone (OTP SMS). */
+/** Purpose pour la connexion par email (OTP email). */
 export type LoginOtpPayload = { purpose: "login" };
 
 /**
+ * Transforme une réponse d'erreur FastAPI en chaîne lisible.
+ * - detail = string → renvoyé tel quel
+ * - detail = tableau (422) → "field : message" par ligne
+ */
+function extractMessage(data: any, fallback: string): string {
+  if (!data) return fallback;
+  const detail = data.detail;
+
+  if (typeof detail === "string") return detail;
+
+  if (Array.isArray(detail)) {
+    const lines = detail
+      .map((d: any) => {
+        const field =
+          Array.isArray(d?.loc) && d.loc.length > 0
+            ? d.loc[d.loc.length - 1]
+            : "";
+        const msg = d?.msg ?? "Valeur invalide";
+        return field ? `${field} : ${msg}` : String(msg);
+      })
+      .filter(Boolean);
+    return lines.length ? lines.join("\n") : fallback;
+  }
+
+  return fallback;
+}
+
+/**
  * Envoie un code OTP.
- * - Inscription : `sendOtp(email, registerData)` → endpoint /v1/auth/register/request-otp
- * - Connexion   : `sendOtp(phone, { purpose: 'login' })` → endpoint /v1/auth/login/request-otp
+ * - Inscription : `sendOtp(email, registerData)` → /v1/auth/register/request-otp
+ * - Connexion   : `sendOtp(email, { purpose: 'login' })` → /v1/auth/login/request-otp
  */
 export async function sendOtp(
   identifier: string,
@@ -172,11 +203,15 @@ export async function sendOtp(
       const res = await fetch(`${API}/v1/auth/login/request-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: identifier }),
+        body: JSON.stringify({ email: identifier.trim().toLowerCase() }),
       });
+
       if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        return { ok: false, message: j.detail ?? `Erreur ${res.status}` };
+        const j = await res.json().catch(() => null);
+        return {
+          ok: false,
+          message: extractMessage(j, `Erreur ${res.status}`),
+        };
       }
       return { ok: true };
     }
@@ -186,7 +221,7 @@ export async function sendOtp(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: identifier.trim(),
+        email: identifier.trim().toLowerCase(),
         name: reg.name.trim(),
         city: reg.city.trim(),
         type: reg.type,
@@ -202,8 +237,11 @@ export async function sendOtp(
     });
 
     if (!res.ok) {
-      const j = await res.json().catch(() => ({}));
-      return { ok: false, message: j.detail ?? `Erreur ${res.status}` };
+      const j = await res.json().catch(() => null);
+      return {
+        ok: false,
+        message: extractMessage(j, `Erreur ${res.status}`),
+      };
     }
     return { ok: true };
   } catch (e: any) {
@@ -213,12 +251,13 @@ export async function sendOtp(
 
 /**
  * Vérifie un code OTP.
- * - Si l'identifiant contient un "@" → endpoint /v1/auth/register/verify
- * - Sinon (téléphone) → endpoint /v1/auth/login/verify
+ * - Inscription : `verifyOtp(email, code)` → /v1/auth/register/verify
+ * - Connexion   : `verifyOtp(email, code, { purpose: 'login' })` → /v1/auth/login/verify
  */
 export async function verifyOtp(
   identifier: string,
   code: string,
+  ctx?: { purpose?: "login" | "register" },
 ): Promise<VerifyResult> {
   if (!isBackendConfigured) {
     return code === DEMO_CODE
@@ -227,13 +266,12 @@ export async function verifyOtp(
   }
 
   try {
-    const isEmail = identifier.includes("@");
-    const endpoint = isEmail
-      ? `${API}/v1/auth/register/verify`
-      : `${API}/v1/auth/login/verify`;
-    const body = isEmail
-      ? { email: identifier.trim(), code }
-      : { phone: identifier, code };
+    const isLogin = ctx?.purpose === "login";
+    const endpoint = isLogin
+      ? `${API}/v1/auth/login/verify`
+      : `${API}/v1/auth/register/verify`;
+
+    const body = { email: identifier.trim().toLowerCase(), code };
 
     const res = await fetch(endpoint, {
       method: "POST",
@@ -242,9 +280,13 @@ export async function verifyOtp(
     });
 
     if (!res.ok) {
-      const j = await res.json().catch(() => ({}));
-      return { ok: false, message: j.detail ?? "Code incorrect ou expiré." };
+      const j = await res.json().catch(() => null);
+      return {
+        ok: false,
+        message: extractMessage(j, "Code incorrect ou expiré."),
+      };
     }
+
     const user = await res.json();
     return { ok: true, user };
   } catch (e: any) {
